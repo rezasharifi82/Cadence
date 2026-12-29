@@ -46,6 +46,28 @@ interface SheetPreview {
   rows: string[][];
 }
 
+interface StoredFile {
+  id: string;
+  name: string;
+  size: number;
+  uploadedAt: string;
+  hasText: boolean;
+}
+
+interface GmailSyncAccount {
+  connectionId: string;
+  label: string;
+  messages: Array<{ id: string; from: string; subject: string; date: string; snippet: string }>;
+  degraded: boolean;
+  error: string | null;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function SettingsScreen() {
   const [settings, setSettings] = useState<SettingsMap | null>(null);
   const [connections, setConnections] = useState<ConnectionRow[]>([]);
@@ -60,6 +82,32 @@ export function SettingsScreen() {
   // Add Google account form
   const [newGoogleLabel, setNewGoogleLabel] = useState('');
   const [connBusy, setConnBusy] = useState(false);
+
+  // Add Gmail IMAP form
+  const [gmailLabel, setGmailLabel] = useState('');
+  const [gmailUser, setGmailUser] = useState('');
+  const [gmailPass, setGmailPass] = useState('');
+  const [gmailSyncResult, setGmailSyncResult] = useState<GmailSyncAccount | null>(null);
+  const [syncingGmailId, setSyncingGmailId] = useState<string | null>(null);
+
+  // Compose & send SMTP draft
+  const [draftConnId, setDraftConnId] = useState('');
+  const [draftTo, setDraftTo] = useState('');
+  const [draftSubject, setDraftSubject] = useState('');
+  const [draftBody, setDraftBody] = useState('');
+  const [sendingMail, setSendingMail] = useState(false);
+  const [copyFallbackDraft, setCopyFallbackDraft] = useState<{
+    to: string;
+    subject: string;
+    body: string;
+    error: string;
+  } | null>(null);
+
+  // R2 Files state
+  const [files, setFiles] = useState<StoredFile[]>([]);
+  const [totalBytes, setTotalBytes] = useState(0);
+  const [quotaBytes, setQuotaBytes] = useState(10 * 1024 * 1024 * 1024);
+  const [uploadingFile, setUploadingFile] = useState(false);
 
   // Mappings wizard state
   const [mapConnId, setMapConnId] = useState('');
@@ -86,10 +134,11 @@ export function SettingsScreen() {
   async function loadAll() {
     setLoading(true);
     setError(null);
-    const [sRes, cRes, mRes] = await Promise.all([
+    const [sRes, cRes, mRes, fRes] = await Promise.all([
       apiFetch<SettingsMap>('/api/settings'),
       apiFetch<ConnectionRow[]>('/api/connections'),
       apiFetch<MappingRow[]>('/api/mappings'),
+      apiFetch<{ files: StoredFile[]; totalBytes: number; quotaBytes: number }>('/api/files'),
     ]);
     setLoading(false);
     if (!sRes.ok) {
@@ -103,8 +152,15 @@ export function SettingsScreen() {
         (c) => c.kind === 'google_oauth' && c.status === 'active',
       );
       if (firstActiveGoogle && !mapConnId) setMapConnId(firstActiveGoogle.id);
+      const firstGmail = cRes.data.find((c) => c.kind === 'gmail_imap');
+      if (firstGmail && !draftConnId) setDraftConnId(firstGmail.id);
     }
     if (mRes.ok) setMappings(mRes.data);
+    if (fRes.ok) {
+      setFiles(fRes.data.files);
+      setTotalBytes(fRes.data.totalBytes);
+      setQuotaBytes(fRes.data.quotaBytes);
+    }
   }
 
   useEffect(() => {
@@ -217,6 +273,152 @@ export function SettingsScreen() {
     }
     setConnections((prev) => prev.filter((c) => c.id !== id));
     setMappings((prev) => prev.filter((m) => m.connection_id !== id));
+  }
+
+  async function handleAddGmail(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!gmailUser.trim() || !gmailPass.trim()) {
+      setError('Gmail address and 16-character App Password are required.');
+      return;
+    }
+    setConnBusy(true);
+    setError(null);
+    setStatus(null);
+    const created = await apiFetch<ConnectionRow>('/api/connections', {
+      method: 'POST',
+      body: JSON.stringify({
+        kind: 'gmail_imap',
+        label: gmailLabel.trim() || `Gmail (${gmailUser.trim()})`,
+        user: gmailUser.trim(),
+        app_password: gmailPass.trim(),
+        host: 'imap.gmail.com',
+        port: 993,
+      }),
+    });
+    setConnBusy(false);
+    if (!created.ok) {
+      setError(created.error);
+      return;
+    }
+    setGmailLabel('');
+    setGmailUser('');
+    setGmailPass('');
+    setConnections((prev) => [...prev, created.data]);
+    if (!draftConnId) setDraftConnId(created.data.id);
+    setStatus(`Gmail connection "${created.data.label}" saved (encrypted).`);
+  }
+
+  async function handleSyncGmail(connectionId: string) {
+    setSyncingGmailId(connectionId);
+    setError(null);
+    setGmailSyncResult(null);
+    const res = await apiFetch<{ accounts: GmailSyncAccount[] }>('/api/gmail/sync', {
+      method: 'POST',
+      body: JSON.stringify({ connection_id: connectionId, limit: 10, unseen_only: true }),
+    });
+    setSyncingGmailId(null);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    const acct = res.data.accounts[0];
+    if (acct) {
+      setGmailSyncResult(acct);
+      if (acct.error) setError(acct.error);
+    }
+  }
+
+  async function handleSendEmail(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!draftConnId || !draftTo.trim() || !draftSubject.trim() || !draftBody.trim()) return;
+    setSendingMail(true);
+    setError(null);
+    setStatus(null);
+    setCopyFallbackDraft(null);
+    const res = await apiFetch<{
+      sent: boolean;
+      message?: string;
+      fallback?: 'copy_draft';
+      error?: string;
+      draft?: { to: string; subject: string; body: string };
+    }>('/api/gmail/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        connection_id: draftConnId,
+        to: draftTo.trim(),
+        subject: draftSubject.trim(),
+        body: draftBody,
+        confirmed: true,
+      }),
+    });
+    setSendingMail(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    if (res.data.sent) {
+      setStatus(res.data.message ?? 'Email sent.');
+      setDraftTo('');
+      setDraftSubject('');
+      setDraftBody('');
+    } else {
+      setCopyFallbackDraft({
+        to: res.data.draft?.to ?? draftTo,
+        subject: res.data.draft?.subject ?? draftSubject,
+        body: res.data.draft?.body ?? draftBody,
+        error: res.data.error ?? 'SMTP unavailable on Workers.',
+      });
+    }
+  }
+
+  async function handleUploadFile(file: File | undefined) {
+    if (!file) return;
+    setUploadingFile(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch('/api/files', {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: form,
+      });
+      const json = (await res.json()) as { ok: true; data: StoredFile } | { ok: false; error: string };
+      if (!res.ok || !json.ok) {
+        setError(!json.ok ? json.error : `Upload failed (${res.status}).`);
+      } else {
+        setStatus(`Uploaded "${json.data.name}" to R2.`);
+        const fRes = await apiFetch<{ files: StoredFile[]; totalBytes: number; quotaBytes: number }>(
+          '/api/files',
+        );
+        if (fRes.ok) {
+          setFiles(fRes.data.files);
+          setTotalBytes(fRes.data.totalBytes);
+          setQuotaBytes(fRes.data.quotaBytes);
+        }
+      }
+    } catch {
+      setError('Upload failed.');
+    } finally {
+      setUploadingFile(false);
+    }
+  }
+
+  async function handleDeleteFile(id: string) {
+    const res = await apiFetch(`/api/files/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    const fRes = await apiFetch<{ files: StoredFile[]; totalBytes: number; quotaBytes: number }>(
+      '/api/files',
+    );
+    if (fRes.ok) {
+      setFiles(fRes.data.files);
+      setTotalBytes(fRes.data.totalBytes);
+      setQuotaBytes(fRes.data.quotaBytes);
+    }
   }
 
   async function handleDiscover() {
@@ -346,6 +548,7 @@ export function SettingsScreen() {
   }
 
   const googleConnections = connections.filter((c) => c.kind === 'google_oauth');
+  const gmailConnections = connections.filter((c) => c.kind === 'gmail_imap');
 
   return (
     <div className="space-y-8">
@@ -419,6 +622,16 @@ export function SettingsScreen() {
                       {conn.has_credentials ? 'Reconnect' : 'Connect'}
                     </button>
                   )}
+                  {conn.kind === 'gmail_imap' && (
+                    <button
+                      type="button"
+                      disabled={syncingGmailId === conn.id}
+                      onClick={() => void handleSyncGmail(conn.id)}
+                      className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-3 text-xs text-[var(--color-accent)] disabled:opacity-50"
+                    >
+                      {syncingGmailId === conn.id ? 'Syncing…' : 'Sync unread'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => void handleTestConnection(conn)}
@@ -459,6 +672,203 @@ export function SettingsScreen() {
             Add Google account
           </button>
         </form>
+
+        <form onSubmit={handleAddGmail} className="space-y-2 border-t border-[var(--color-border)] pt-4">
+          <p className="text-xs text-[var(--color-ink-muted)]">
+            Add Gmail (IMAP + App Password — never uses Gmail OAuth)
+          </p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <input
+              type="text"
+              aria-label="Gmail label"
+              value={gmailLabel}
+              onChange={(e) => setGmailLabel(e.target.value)}
+              placeholder="Label (e.g. Main Gmail)"
+              className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)]"
+            />
+            <input
+              type="email"
+              aria-label="Gmail address"
+              value={gmailUser}
+              onChange={(e) => setGmailUser(e.target.value)}
+              placeholder="you@gmail.com"
+              className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)]"
+            />
+            <input
+              type="password"
+              aria-label="Gmail App Password"
+              value={gmailPass}
+              onChange={(e) => setGmailPass(e.target.value)}
+              placeholder="16-char App Password"
+              className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={connBusy}
+            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-4 text-xs text-[var(--color-accent)] disabled:opacity-60"
+          >
+            Save Gmail connection
+          </button>
+        </form>
+
+        {gmailSyncResult && (
+          <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3 text-xs">
+            <p className="text-[var(--color-ink)]">
+              {gmailSyncResult.label}: {gmailSyncResult.messages.length} unread
+              {gmailSyncResult.degraded ? ' (degraded)' : ''}
+            </p>
+            {gmailSyncResult.messages.length > 0 && (
+              <ul className="mt-2 space-y-1 text-[var(--color-ink-muted)]">
+                {gmailSyncResult.messages.slice(0, 5).map((m) => (
+                  <li key={m.id}>
+                    {m.from} — {m.subject}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
+      {gmailConnections.length > 0 && (
+        <section className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
+          <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+            Compose email (confirm-only)
+          </h2>
+          <form onSubmit={handleSendEmail} className="space-y-2">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <select
+                aria-label="Send from Gmail account"
+                value={draftConnId}
+                onChange={(e) => setDraftConnId(e.target.value)}
+                className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)]"
+              >
+                {gmailConnections.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label} ({c.account_email})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="email"
+                aria-label="Recipient email"
+                value={draftTo}
+                onChange={(e) => setDraftTo(e.target.value)}
+                placeholder="Recipient email"
+                className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)]"
+              />
+            </div>
+            <input
+              type="text"
+              aria-label="Email subject"
+              value={draftSubject}
+              onChange={(e) => setDraftSubject(e.target.value)}
+              placeholder="Subject"
+              className="tap-target w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)]"
+            />
+            <textarea
+              rows={3}
+              aria-label="Email body"
+              value={draftBody}
+              onChange={(e) => setDraftBody(e.target.value)}
+              placeholder="Draft message…"
+              className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3 text-xs text-[var(--color-ink)]"
+            />
+            <button
+              type="submit"
+              disabled={sendingMail}
+              className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)] disabled:opacity-60"
+            >
+              {sendingMail ? 'Sending…' : 'Confirm & Send'}
+            </button>
+          </form>
+
+          {copyFallbackDraft && (
+            <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-danger)] bg-[var(--color-canvas)] p-3 text-xs">
+              <p className="text-[var(--color-danger)]">
+                SMTP unavailable ({copyFallbackDraft.error}). Draft ready — copy into Gmail:
+              </p>
+              <pre className="whitespace-pre-wrap text-[var(--color-ink-muted)]">
+                {`To: ${copyFallbackDraft.to}\nSubject: ${copyFallbackDraft.subject}\n\n${copyFallbackDraft.body}`}
+              </pre>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(
+                    `To: ${copyFallbackDraft.to}\nSubject: ${copyFallbackDraft.subject}\n\n${copyFallbackDraft.body}`,
+                  );
+                  setStatus('Draft copied to clipboard.');
+                }}
+                className="min-h-[36px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)]"
+              >
+                Copy draft
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Files (R2) */}
+      <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+            Files (R2)
+          </h2>
+          <p className="tabular-nums text-xs text-[var(--color-ink-muted)]">
+            {formatBytes(totalBytes)} / {(quotaBytes / (1024 * 1024 * 1024)).toFixed(0)} GB used
+          </p>
+        </div>
+
+        <div>
+          <label
+            htmlFor="r2-file-upload"
+            className="tap-target inline-flex cursor-pointer items-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-4 text-xs text-[var(--color-ink)] hover:border-[var(--color-accent)]"
+          >
+            {uploadingFile ? 'Uploading…' : 'Upload .md, .csv, .txt, or .json'}
+          </label>
+          <input
+            id="r2-file-upload"
+            type="file"
+            accept=".md,.csv,.txt,.json,.tsv,.log,.html"
+            disabled={uploadingFile}
+            onChange={(e) => {
+              void handleUploadFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+            className="sr-only"
+          />
+        </div>
+
+        {files.length === 0 ? (
+          <p className="text-xs text-[var(--color-ink-muted)]">
+            No files uploaded yet. Text files are indexed so Chat can read excerpts on demand.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {files.map((f) => (
+              <li
+                key={f.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 py-2 text-xs"
+              >
+                <div>
+                  <span className="text-[var(--color-ink)]">{f.name}</span>
+                  <span className="tabular-nums ml-2 text-[var(--color-ink-muted)]">
+                    {formatBytes(f.size)}
+                    {f.hasText ? ' · readable' : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteFile(f.id)}
+                  className="min-h-[36px] cursor-pointer px-2 text-[var(--color-danger)]"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* Mappings wizard */}

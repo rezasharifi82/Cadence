@@ -236,6 +236,7 @@ export async function callGemini(options: GeminiRequestOptions): Promise<GeminiC
             'x-goog-api-key': options.apiKey.trim(),
           },
           body: bodyJson,
+          signal: AbortSignal.timeout(25_000),
         });
       } catch (e) {
         const latencyMs = Date.now() - started;

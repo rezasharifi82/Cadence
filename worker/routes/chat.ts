@@ -10,6 +10,10 @@ import {
   formatMappingsSummary,
   loadMappingsWithStatus,
 } from '../google/executor';
+import { fetchReadableWebPage } from '../lib/webfetch';
+import { decryptJson } from '../lib/crypto';
+import { fetchGmailSummaries, type GmailSummary, type ImapCredentials } from '../imap/client';
+import { listStoredFiles } from './files';
 import {
   buildIntakeSystemPrompt,
   countQuestionsAsked,
@@ -193,6 +197,104 @@ chatRoutes.post('/api/chat', requireAuth, async (c) => {
           .join('\n')}`
       : 'Open tasks: none.';
 
+  // P6 extra context: pasted URLs, Gmail unread summaries, and uploaded R2 files.
+  const extraContextSections: string[] = [];
+
+  const urls = Array.from(new Set(message.match(/https?:\/\/[^\s<>")]+/g) ?? [])).slice(0, 2);
+  for (const url of urls) {
+    try {
+      const page = await fetchReadableWebPage(url, 6000);
+      extraContextSections.push(
+        `[Fetched webpage: ${page.title} (${page.finalUrl})]\n${page.text}`,
+      );
+    } catch (e) {
+      extraContextSections.push(
+        `[Webfetch failed for ${url}: ${e instanceof Error ? e.message : 'unavailable'}]`,
+      );
+    }
+  }
+
+  if (/\b(gmail|email|emails|inbox|unread|mail)\b/i.test(message)) {
+    const gmailConns = await c.env.DB.prepare(
+      "SELECT id, label, encrypted_blob FROM connections WHERE kind = 'gmail_imap'",
+    ).all<{ id: string; label: string; encrypted_blob: string | null }>();
+    const list = gmailConns.results ?? [];
+    if (list.length === 0) {
+      extraContextSections.push(
+        '[Gmail: no Gmail IMAP connection configured yet. Tell the user to add one in Settings → Connections using an App Password.]',
+      );
+    } else {
+      const lines: string[] = [];
+      for (const conn of list) {
+        const cached = await c.env.KV.get(`gmail_cache:${conn.id}`);
+        let msgs: GmailSummary[] | null = null;
+        if (cached) {
+          try {
+            msgs = JSON.parse(cached) as GmailSummary[];
+          } catch {
+            msgs = null;
+          }
+        }
+        if (!msgs && conn.encrypted_blob) {
+          try {
+            const creds = await decryptJson<ImapCredentials>(conn.encrypted_blob, c.env.TOKEN_ENC_KEY);
+            const synced = await fetchGmailSummaries(creds, { limit: 10, unseenOnly: true, sinceDays: 14 });
+            msgs = synced.messages;
+            if (msgs.length > 0) {
+              await c.env.KV.put(`gmail_cache:${conn.id}`, JSON.stringify(msgs), { expirationTtl: 600 });
+            }
+            if (synced.error) lines.push(`${conn.label}: ${synced.error}`);
+          } catch (e) {
+            lines.push(`${conn.label}: failed (${e instanceof Error ? e.message : 'error'})`);
+          }
+        }
+        if (msgs && msgs.length > 0) {
+          lines.push(`${conn.label} (${msgs.length} unread):`);
+          for (const m of msgs.slice(0, 10)) {
+            lines.push(`- From: ${m.from} | Subject: ${m.subject} | ${m.snippet.slice(0, 120)}`);
+          }
+        } else if (msgs) {
+          lines.push(`${conn.label}: no unread messages in the last 14 days.`);
+        }
+      }
+      extraContextSections.push(`[Gmail unread summaries]\n${lines.join('\n')}`);
+    }
+  }
+
+  try {
+    const { files } = await listStoredFiles(c.env.FILES);
+    if (files.length > 0) {
+      extraContextSections.push(
+        `[Uploaded files in R2: ${files.map((f) => f.name).slice(0, 15).join(', ')}]`,
+      );
+      const lowerMsg = message.toLowerCase();
+      const matched = files.filter(
+        (f) =>
+          f.hasText &&
+          (lowerMsg.includes(f.name.toLowerCase()) ||
+            lowerMsg.includes(f.name.replace(/\.[^.]+$/, '').toLowerCase())),
+      );
+      const targets =
+        matched.length > 0
+          ? matched.slice(0, 2)
+          : /\b(file|files|upload|uploaded|notes|csv|document|pdf|attachment)\b/i.test(message)
+            ? files.filter((f) => f.hasText).slice(0, 2)
+            : [];
+
+      let budgetChars = 8000;
+      for (const f of targets) {
+        if (budgetChars <= 0) break;
+        const textObj = await c.env.FILES.get(`files_text/${f.id}.txt`);
+        if (!textObj) continue;
+        const excerpt = (await textObj.text()).slice(0, budgetChars);
+        budgetChars -= excerpt.length;
+        extraContextSections.push(`[File excerpt: ${f.name}]\n${excerpt}`);
+      }
+    }
+  } catch {
+    // Non-fatal if R2 listing fails.
+  }
+
   const systemInstruction = [
     buildIntakeSystemPrompt(questionsAsked, {
       todayIso: new Date().toISOString(),
@@ -204,6 +306,7 @@ chatRoutes.post('/api/chat', requireAuth, async (c) => {
     formatMappingsSummary(mappings),
     '',
     taskContext,
+    ...(extraContextSections.length > 0 ? ['', ...extraContextSections] : []),
   ].join('\n');
 
   return streamSSE(c, async (stream) => {

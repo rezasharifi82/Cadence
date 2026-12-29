@@ -7,6 +7,9 @@ import { taskRoutes } from './routes/tasks';
 import { accuracyRoutes } from './routes/accuracy';
 import { connectionRoutes } from './routes/connections';
 import { mappingRoutes } from './routes/mappings';
+import { toolRoutes } from './routes/tools';
+import { gmailRoutes } from './routes/gmail';
+import { fileRoutes } from './routes/files';
 import { err, ok } from './lib/response';
 
 const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
@@ -28,6 +31,9 @@ app.route('/', taskRoutes);
 app.route('/', accuracyRoutes);
 app.route('/', connectionRoutes);
 app.route('/', mappingRoutes);
+app.route('/', toolRoutes);
+app.route('/', gmailRoutes);
+app.route('/', fileRoutes);
 
 app.all('/api/*', (c) => err(c, 'Not found', 404));
 

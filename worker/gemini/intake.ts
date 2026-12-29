@@ -189,6 +189,7 @@ export function buildIntakeSystemPrompt(
   lines.push(
     '- When kind="question", include question.topic, a short question.hint, and 2–4 concise tappable question.chips when helpful.',
     '- When kind="proposal", put sheet_writes empty unless a sheet mapping is provided, and set default targets to ["tasks","calendar"] for subtasks >= 30 min and ["tasks"] otherwise.',
+    '- EXCEPTION: If the user asks a direct informational question about an attached [File excerpt: ...], [Fetched webpage: ...], or [Gmail unread summaries], answer it directly and concisely using those facts with kind="ack" (or kind="smalltalk") instead of asking a clarifying question.',
   );
 
   return lines.join('\n');

@@ -598,8 +598,8 @@ export function ChatScreen() {
           <div className="mt-4 flex flex-wrap gap-2">
             {[
               'I need to prep for my databases exam',
+              "What's unread in my Gmail?",
               'Plan my readings for this week',
-              'Organize my lab report deadline',
             ].map((prompt) => (
               <button
                 key={prompt}

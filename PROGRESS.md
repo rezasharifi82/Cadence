@@ -165,3 +165,42 @@ Tracks completed phases, open items, blockers, and decisions made.
 ### Open / Next
 - **User live click-through pending:** Run `npm run worker:dev`, open `http://127.0.0.1:8787`, log in (`123456`), connect Google in **Settings → Connections**, map a Task list / Calendar / Sheet, and confirm a chat proposal to test real Google writes and optional revoke → `needs_reauth` banner.
 - **Blocked on Gate 4 (Gmail App Password):** For **P6 — Gmail + files + web**, enable 2-Step Verification and create a Gmail App Password named `Cadence` (entered in Settings → Connections in P6 — never pasted into chat).
+
+## P6 — Gmail + files + web (Complete — 2026-12-30)
+
+### What was built
+- **Dependencies:** Installed `postal-mime`.
+- **Gmail IMAP + SMTP over `cloudflare:sockets` (`worker/imap/client.ts`, `worker/imap/smtp.ts`):**
+  - Read-only `EXAMINE INBOX` → `SEARCH UNSEEN SINCE <14d>` → capped `BODY.PEEK[]<0.12288>` parsed with `PostalMime` (text capped at 8 KB, max 30 messages, 1 retry on transient socket error, header-only graceful degradation). Never deletes or labels messages.
+  - Deliberate confirm-only SMTP (`smtp.gmail.com:465`, TLS) returning `{ sent: false, fallback: 'copy_draft', draft, error }` if SMTP fails on Workers.
+- **Webfetch (`worker/lib/webfetch.ts`, `worker/routes/tools.ts`):**
+  - `POST /api/tools/webfetch` with SSRF guard (`isSafePublicUrl` blocking localhost/private IPs/non-http schemes), HTML script/style stripping, entity decoding, `10s` timeout, and `20 KB` cap.
+- **R2 Files (`worker/routes/files.ts`):**
+  - `POST /api/files` (multipart up to 10 MB, stores original + `files_text/${id}.txt` for `.md/.csv/.txt/.json/.html/.xml/.log` or supplied `extracted_text`), `GET /api/files` (with `include: ['customMetadata', 'httpMetadata']` + 10 GB quota usage), `GET /api/files/:id`, `DELETE /api/files/:id`.
+- **Gmail routes (`worker/routes/gmail.ts`):** `POST /api/gmail/sync` (KV-cached 10 min) and `POST /api/gmail/send` (requires `confirmed: true`).
+- **Chat integration (`worker/routes/chat.ts`, `worker/gemini/intake.ts`, `worker/gemini/client.ts`):**
+  - Auto-fetches up to 2 pasted URLs, queries Gmail unread cache/IMAP on mail-related prompts, and injects R2 file list + matching text excerpts (up to 8 KB). Added direct-answer exception to intake prompt and `25s` timeout on Gemini `fetch`.
+- **UI (`src/screens/SettingsScreen.tsx`, `src/screens/ChatScreen.tsx`):**
+  - Added Gmail IMAP + App Password form, Sync unread button, Compose & Confirm-Send email panel with copy-draft fallback, and R2 Files upload/usage/remove section. Added `"What's unread in my Gmail?"` starter prompt in Chat.
+- **Tests (`tests/webfetch-and-imap.test.ts`):** 5 new Vitest tests covering SSRF blocking, HTML-to-text extraction/truncation, IMAP string escaping, `SEARCH` ID parsing, and `SINCE` date formatting.
+
+### Bugs caught & fixed during live verification
+- Cloudflare R2 `list()` omits `customMetadata` unless `include: ['customMetadata', 'httpMetadata']` is passed; added it in `worker/routes/files.ts` so `hasText` evaluates accurately for chat excerpts.
+- Added a direct-answer rule in `buildIntakeSystemPrompt` so factual questions about attached files/URLs/Gmail return `kind: "ack"` answers instead of asking clarifying questions.
+- Added `AbortSignal.timeout(25_000)` to Gemini requests in `worker/gemini/client.ts`.
+
+### Verification
+- `npm run typecheck` passed (DOM + Worker configs).
+- `npm run test` passed (`28 passed (28)` across 6 test files).
+- `npm run build` passed (`85.55 kB` gzip JS, well under `250 KB` budget).
+- Live `wrangler dev` checks passed:
+  - `POST /api/tools/webfetch` (`https://example.com`) → `title="Example Domain"`, `172 chars`.
+  - R2 upload/list/read (`exam-notes.md` with `hasText: true`, `grades.csv`).
+  - Live Chat Q&A (`"What does exam-notes.md say about Chapter 4?"`) → `(gemini-flash-latest, ack): Chapter 4 covers BCNF and 3NF normalization.`
+  - Live Chat URL summary (`"Summarize https://example.com"`) → summarized Example Domain accurately.
+  - Also observed live `429 → gemini-flash-lite-latest` downgrade succeeding cleanly during testing.
+  - Deleted synthetic R2 test files cleanly.
+
+### Open / Next
+- **User live Gmail check:** Enter your Gmail address and 16-character App Password in **Settings → Connections → Add Gmail (IMAP + App Password)**, click **Sync unread**, and ask Chat `"What's unread in my Gmail?"`.
+- **Next phase:** **P7 — Cron intelligence: briefs, wraps, weekly** (no credential gate).

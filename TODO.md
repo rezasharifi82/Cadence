@@ -28,7 +28,7 @@ Rules: tick only when the phase's DoD is fully true. After each phase: commit (m
   OAuth flow (PKCE, encrypted tokens, refresh, `needs_reauth` banner), Tasks/Calendar/Sheets/Docs tools, mappings wizard with preview, executor behind Confirm (proposal → real Google writes + `external_refs`).
   *DoD:* confirmed proposal lands a Google Task + Calendar event + Sheet row; revoke test → `needs_reauth` banner.
 
-- [ ] **P6 — Gmail + files + web** *(Gate 4: Gmail app password)*
+- [x] **P6 — Gmail + files + web** *(Gate 4: Gmail app password)*
   IMAP client over `connect()` + `postal-mime`, `/api/gmail/sync`, agent `gmail_summary`; R2 upload + text extraction; webfetch tool. Gmail send = confirm-draft (SMTP or copy-fallback, per 9.5).
   *DoD:* agent answers "what's unread in my Gmail?" correctly; a `.md`/`.csv` upload is retrievable by the agent; a pasted URL is summarized.
 
