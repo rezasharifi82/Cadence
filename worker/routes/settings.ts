@@ -2,12 +2,13 @@ import { Hono } from 'hono';
 import type { AppVariables, Env } from '../types';
 import { requireAuth } from '../middleware/auth';
 import { err, ok } from '../lib/response';
+import { testGeminiModel } from '../gemini/client';
 
 export const settingsRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
 
 const DEFAULT_SETTINGS: Record<string, string> = {
   model_primary: 'gemini-flash-latest',
-  model_lite: 'gemini-3.5-flash-lite',
+  model_lite: 'gemini-flash-lite-latest',
   budget_rpd: '60',
   brief_time: '07:30',
   wrap_time: '21:30',
@@ -79,4 +80,37 @@ settingsRoutes.put('/api/settings', requireAuth, async (c) => {
     }
   }
   return ok(c, merged);
+});
+
+settingsRoutes.post('/api/settings/test-model', requireAuth, async (c) => {
+  let body: { model?: unknown };
+  try {
+    body = (await c.req.json()) as { model?: unknown };
+  } catch {
+    return err(c, 'Invalid JSON body', 400);
+  }
+  const model = typeof body.model === 'string' ? body.model.trim() : '';
+  if (!model || !/^[a-zA-Z0-9._-]+$/.test(model)) {
+    return err(c, 'Valid model ID is required', 400);
+  }
+
+  const budgetRow = await c.env.DB.prepare('SELECT value FROM settings WHERE key = ?')
+    .bind('budget_rpd')
+    .first<{ value: string }>();
+  const budgetRpd = Number.parseInt(budgetRow?.value ?? '', 10);
+
+  const result = await testGeminiModel(
+    c.env,
+    model,
+    Number.isFinite(budgetRpd) && budgetRpd > 0 ? budgetRpd : 60,
+  );
+  if (!result.ok) {
+    return err(c, result.error, result.code === 'RATE_LIMITED' ? 429 : 502);
+  }
+  return ok(c, {
+    model: result.model,
+    latencyMs: result.latencyMs,
+    reply: result.text,
+    budget: result.budget,
+  });
 });

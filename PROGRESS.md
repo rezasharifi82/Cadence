@@ -74,3 +74,36 @@ Tracks completed phases, open items, blockers, and decisions made.
 
 ### Open / Next
 - **Blocked on Gate 2 (Gemini API key):** User creates a free AI Studio API key, puts `GEMINI_API_KEY` into `.dev.vars`, and reports the free **RPD** limit + available Flash/Flash-Lite model IDs from `aistudio.google.com/rate-limit` before **P3 — Gemini proxy + chat core**.
+
+## P3 — Gemini proxy + chat core (Complete — 2026-12-30)
+
+### What was built
+- **Gemini REST proxy (`worker/gemini/client.ts`):**
+  - Calls `generateContent` server-side with `x-goog-api-key` (never exposed to the client).
+  - Enforces daily Pacific-day `budget_rpd` counter via `agent_runs` (refuses calls when exhausted).
+  - 429/503 resilience: up to 2 retries with exponential backoff + jitter on `model_primary`, then automatic downgrade to `model_lite`, returning `RATE_LIMITED` (queued UI state) if both fail.
+  - Logs every attempt (`purpose`, `model`, `input_tokens`, `output_tokens`, `ok`, `latency_ms`) to `agent_runs`.
+- **Ping-pong intake state machine (`worker/gemini/intake.ts`):**
+  - Verbatim Cadence intake system prompt (`SPEC.md` §7.2), `INTAKE_RESPONSE_SCHEMA` JSON structured output, `countQuestionsAsked`, and `normalizeIntakeTurn` with hard enforcement of the 5-question cap (never emits a 6th question; coerces to editable proposal with explicit assumptions).
+- **Routes (`worker/routes/chat.ts`, `worker/routes/settings.ts`):**
+  - `GET /api/chat/threads`, `GET /api/chat/messages?thread_id=`, `POST /api/chat` (SSE streaming `status`/`message`/`error`/`done`), `POST /api/chat/proposal/confirm` (records confirmed draft; external writes arrive in P5).
+  - Updated default `model_lite` to `gemini-flash-lite-latest` (verified live on the user's account alongside `gemini-flash-latest`).
+  - Added `POST /api/settings/test-model` for one-shot model validation.
+- **UI (`src/screens/ChatScreen.tsx`, `src/screens/SettingsScreen.tsx`, `src/App.tsx`):**
+  - Chat thread switcher, `Q n/5` counter, daily AI budget badge, tappable hint-chips, editable proposal cards (title, subtasks, minutes, category, complexity, due, destination chips `Tasks`/`Calendar`/`Sheet`, add/remove subtask, Confirm/Cancel), SSE streaming indicator, and offline/429 queued retry banner.
+  - Settings screen for `model_primary`, `model_lite`, `budget_rpd`, `tz`, `brief_time`, `wrap_time`, plus live `Test` buttons for each model.
+- **Tests (`tests/intake.test.ts`, `tests/gemini-client.test.ts`):**
+  - Added 8 Vitest tests covering question counting, 5-question cap coercion, proposal sanitization, 429 retry-success, 429→lite downgrade, dual-429 `RATE_LIMITED`, and `BUDGET_EXHAUSTED` pre-flight blocking.
+
+### Verification
+- `npm run typecheck` passed (DOM + Worker configs).
+- `npm run test` passed (`14 passed (14)` across 3 test files).
+- `npm run build` passed (`76.59 kB` gzip JS, well under `250 KB` budget).
+- Live `wrangler dev` + real `GEMINI_API_KEY` smoke check passed:
+  - `POST /api/chat` ("I need to prep for my databases exam") streamed `text/event-stream` (`200 OK`) returning structured `kind: "question"`, `text: "When is your databases exam?"`, `topic: "deadline"`, and 4 tappable chips.
+  - `GET /api/chat/messages?thread_id=...` returned both user and agent rows + `budget: { used: 1, limit: 60, remaining: 59 }`.
+  - Local D1 `agent_runs` recorded `chat | gemini-flash-latest | ok=1 | 456 in / 89 out | 12938 ms`.
+
+### Open / Next
+- **User note:** Whenever you check `https://aistudio.google.com/rate-limit`, you can adjust `budget_rpd` directly in Settings (currently defaulted to `60`).
+- **Next phase:** **P4 — Task engine + estimator** (no credential gate required).

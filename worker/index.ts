@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { AppVariables, Env } from './types';
 import { authRoutes } from './routes/auth';
 import { settingsRoutes } from './routes/settings';
+import { chatRoutes } from './routes/chat';
 import { err, ok } from './lib/response';
 
 const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
@@ -18,6 +19,7 @@ app.get('/api/health', async (c) => {
 
 app.route('/', authRoutes);
 app.route('/', settingsRoutes);
+app.route('/', chatRoutes);
 
 app.all('/api/*', (c) => err(c, 'Not found', 404));
 

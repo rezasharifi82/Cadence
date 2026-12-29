@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from './lib/api';
+import { ChatScreen } from './screens/ChatScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
 
 type ScreenId = 'today' | 'chat' | 'tasks' | 'week' | 'wrapped' | 'accuracy' | 'settings';
 
@@ -261,49 +263,57 @@ export function App() {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-3xl px-5 py-12">
-        <p className="text-xs uppercase tracking-[0.14em] text-[var(--color-ink-muted)]">
-          {current.label} · P2 skeleton
-        </p>
-        <h1
-          className="mt-3 text-4xl leading-[1.08] tracking-tight text-[var(--color-ink)]"
-          style={{ fontFamily: 'var(--font-display)' }}
-        >
-          {current.headline}
-        </h1>
-        <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-[var(--color-ink-muted)]">
-          {current.note}
-        </p>
+      <main className="mx-auto max-w-3xl px-5 py-10">
+        {activeScreen === 'chat' ? (
+          <ChatScreen />
+        ) : activeScreen === 'settings' ? (
+          <SettingsScreen />
+        ) : (
+          <>
+            <p className="text-xs uppercase tracking-[0.14em] text-[var(--color-ink-muted)]">
+              {current.label} · P3 shell
+            </p>
+            <h1
+              className="mt-3 text-4xl leading-[1.08] tracking-tight text-[var(--color-ink)]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {current.headline}
+            </h1>
+            <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-[var(--color-ink-muted)]">
+              {current.note}
+            </p>
 
-        <section
-          aria-label="Runtime status"
-          className="mt-10 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5"
-        >
-          <dl className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <dt className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
-                Session
-              </dt>
-              <dd className="tabular-nums mt-1 text-sm text-[var(--color-ink)]">
-                {auth.user.id} · active
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
-                Storage
-              </dt>
-              <dd className="mt-1 text-sm text-[var(--color-ink)]">D1 · KV · R2 bound</dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
-                Expires
-              </dt>
-              <dd className="tabular-nums mt-1 text-sm text-[var(--color-ink)]">
-                {auth.expiresAt.slice(0, 10)}
-              </dd>
-            </div>
-          </dl>
-        </section>
+            <section
+              aria-label="Runtime status"
+              className="mt-10 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5"
+            >
+              <dl className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
+                    Session
+                  </dt>
+                  <dd className="tabular-nums mt-1 text-sm text-[var(--color-ink)]">
+                    {auth.user.id} · active
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
+                    Storage
+                  </dt>
+                  <dd className="mt-1 text-sm text-[var(--color-ink)]">D1 · KV · R2 bound</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
+                    Expires
+                  </dt>
+                  <dd className="tabular-nums mt-1 text-sm text-[var(--color-ink)]">
+                    {auth.expiresAt.slice(0, 10)}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </>
+        )}
       </main>
     </div>
   );

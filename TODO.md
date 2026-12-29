@@ -16,7 +16,7 @@ Rules: tick only when the phase's DoD is fully true. After each phase: commit (m
   Worker + Hono, static assets placeholder PWA, D1 created + migrations applied, KV + R2 bound, `wrangler dev` runs, PIN auth + session works.
   *DoD:* local dev serves app shell; `/api/me` returns user after PIN login; D1 tables exist.
 
-- [ ] **P3 — Gemini proxy + chat core** *(Gate 2: Gemini key)*
+- [x] **P3 — Gemini proxy + chat core** *(Gate 2: Gemini key)*
   Secrets set (`GEMINI_API_KEY`), model config, `/api/chat` with the intake state machine (NO tools yet), streaming to chat UI, `agent_runs` logging + budget counter.
   *DoD:* I can ping-pong with the agent and get an editable proposal card (writes not wired yet); 429 path degrades to lite model.
 
