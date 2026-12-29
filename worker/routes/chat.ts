@@ -4,6 +4,7 @@ import type { AppVariables, Env } from '../types';
 import { requireAuth } from '../middleware/auth';
 import { err, ok } from '../lib/response';
 import { callGemini, getDailyBudgetStatus, type GeminiContent } from '../gemini/client';
+import { formatCalibrationSummary, type EstimationStatRow } from '../lib/estimator';
 import {
   buildIntakeSystemPrompt,
   countQuestionsAsked,
@@ -173,10 +174,13 @@ chatRoutes.post('/api/chat', requireAuth, async (c) => {
   const history = historyRows.results ?? [];
   const questionsAsked = countQuestionsAsked(history);
   const cfg = await loadGeminiSettings(c.env.DB);
-  const systemInstruction = buildIntakeSystemPrompt(questionsAsked, {
+  const statRows = await c.env.DB.prepare(
+    'SELECT scope, n, mu_log_ratio, var_log_ratio FROM estimation_stats',
+  ).all<EstimationStatRow>();
+  const systemInstruction = `${buildIntakeSystemPrompt(questionsAsked, {
     todayIso: new Date().toISOString(),
     tz: cfg.tz,
-  });
+  })}\n\n${formatCalibrationSummary(statRows.results ?? [])}`;
 
   return streamSSE(c, async (stream) => {
     await stream.writeSSE({

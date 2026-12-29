@@ -20,7 +20,7 @@ Rules: tick only when the phase's DoD is fully true. After each phase: commit (m
   Secrets set (`GEMINI_API_KEY`), model config, `/api/chat` with the intake state machine (NO tools yet), streaming to chat UI, `agent_runs` logging + budget counter.
   *DoD:* I can ping-pong with the agent and get an editable proposal card (writes not wired yet); 429 path degrades to lite model.
 
-- [ ] **P4 — Task engine + estimator**
+- [x] **P4 — Task engine + estimator**
   Tasks CRUD, quick-add with calibrated estimates, timer, completion actuals, `estimation_stats` EWMA update, Accuracy screen. Vitest green for estimator + state machine.
   *DoD:* quick-add→complete-with-actual→Accuracy screen shows updated factor; estimates visibly adapt after ~5 completed tasks.
 

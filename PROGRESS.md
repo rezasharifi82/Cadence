@@ -107,3 +107,30 @@ Tracks completed phases, open items, blockers, and decisions made.
 ### Open / Next
 - **User note:** Whenever you check `https://aistudio.google.com/rate-limit`, you can adjust `budget_rpd` directly in Settings (currently defaulted to `60`).
 - **Next phase:** **P4 — Task engine + estimator** (no credential gate required).
+
+## P4 — Task engine + estimator (Complete — 2026-12-30)
+
+### What was built
+- **EWMA time-estimation engine (`worker/lib/estimator.ts`):**
+  - Exact `SPEC.md` §8 math: `category:{cat}:z{2|3|4}` + global fallback `category:*:z*`, `α = 0.35`, cold-start global fallback + widened band when `n < 3`, EWMA updates in log space (`mu_log_ratio`, `var_log_ratio`, `reward = -|x|`, `errorFactor = e^{|x|}`), prompt calibration summary, and plain-language insights.
+- **Backend routes (`worker/routes/tasks.ts`, `worker/routes/accuracy.ts`, `worker/index.ts`, `worker/routes/chat.ts`):**
+  - Full tasks CRUD (`GET`/`POST`/`PATCH`/`DELETE /api/tasks`), `POST /api/tasks/quick-add/parse` (`model_lite` + deterministic local fallback + server-side calibration), idempotent timer endpoints (`POST /api/tasks/:id/timer/start` and `/stop`), automatic EWMA calibration update when completing tasks with logged/supplied actual minutes, and `GET /api/accuracy` (rolling MAE, per-scope factors/bands, 14-point trend, insights).
+  - Injected live `estimation_stats` calibration summary into the chat intake system prompt (`worker/routes/chat.ts`).
+- **UI (`src/screens/TasksScreen.tsx`, `src/screens/AccuracyScreen.tsx`, `src/App.tsx`):**
+  - Quick-add bar with calibrated confirm card, grouped Today/Next/Done lists, live `mm:ss` timer, task detail `<dialog>` editor, and completion actuals `<dialog>` prompt (`15/30/45/60m` chips + custom input).
+  - Accuracy screen with KPI cards, plain-language insights, inline SVG 14-point trend chart with `1.2×` goal line, and per-scope calibration table.
+- **Tests (`tests/estimator.test.ts`):** 4 new Vitest tests covering bucketing, cold-start fallback/band widening, exact single-step EWMA update, and 5-task upward adaptation.
+
+### Verification
+- `npm run typecheck` passed (DOM + Worker configs).
+- `npm run test` passed (`18 passed (18)` across 4 test files).
+- `npm run build` passed (`81.00 kB` gzip JS, well under `250 KB` budget).
+- Live `wrangler dev` smoke check passed:
+  - Quick-add parse (`model_lite`, `fallback: false`): `"Review database normalization chapter 4"` → `study`, `z3`, `raw 60m`, cold-start band `36–99m`, `suggest_calendar_block: true`.
+  - 5-task adaptation (`raw=30m`, `actual=45m`): `30m → 35m → 38m → 40m → 42m → #6 est_cal=43m` (`factor=1.431`, `coldStart: false`).
+  - Timer start/stop recorded `42 min`.
+  - `GET /api/accuracy` returned `"Your estimates for study / complexity z3 run 43% over (×1.43) — corrected automatically."` and 5 trend points.
+  - Cleaned up synthetic smoke tasks and reset synthetic `estimation_stats`.
+
+### Open / Next
+- **Blocked on Gate 3 (Google Cloud + OAuth):** User creates Google Cloud project, enables Tasks/Calendar/Sheets/Docs APIs (no Gmail API), creates Web OAuth client with local redirect URI `http://127.0.0.1:8787/api/connections/oauth/callback`, and puts `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.dev.vars` before **P5 — Google connections**.

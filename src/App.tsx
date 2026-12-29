@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from './lib/api';
 import { ChatScreen } from './screens/ChatScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { TasksScreen } from './screens/TasksScreen';
+import { AccuracyScreen } from './screens/AccuracyScreen';
 
 type ScreenId = 'today' | 'chat' | 'tasks' | 'week' | 'wrapped' | 'accuracy' | 'settings';
 
@@ -266,6 +268,10 @@ export function App() {
       <main className="mx-auto max-w-3xl px-5 py-10">
         {activeScreen === 'chat' ? (
           <ChatScreen />
+        ) : activeScreen === 'tasks' ? (
+          <TasksScreen />
+        ) : activeScreen === 'accuracy' ? (
+          <AccuracyScreen />
         ) : activeScreen === 'settings' ? (
           <SettingsScreen />
         ) : (
