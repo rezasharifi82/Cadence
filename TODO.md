@@ -8,7 +8,7 @@ Rules: tick only when the phase's DoD is fully true. After each phase: commit (m
   Create repo `cadence/`; write `AGENTS.md` (1-page: mission + hard constraints + pointer to `SPEC.md`), `TODO.md` (this section), `PROGRESS.md`. Node >=22, wrangler installed (`npm i -g wrangler`).
   *DoD:* repo exists, files written, `wrangler --version` works.
 
-- [ ] **P1 — Read the style + research sources**
+- [x] **P1 — Read the style + research sources**
   Clone/fetch and actually read: cinematic-scroll `SKILL.md`, AntiSlopUI `SKILL.md` (`npx skills add Vanszs/AntiSlopUI`), unslop docs. Re-check Gemini rate-limit page and Cloudflare limits (Section 2). Write a 1-page `docs/design-notes.md` distilling rules you'll enforce.
   *DoD:* `design-notes.md` exists and cites concrete rules from all three sources.
 
