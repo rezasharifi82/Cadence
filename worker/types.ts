@@ -7,6 +7,8 @@ export interface Env {
   TOKEN_ENC_KEY: string;
   APP_PIN?: string;
   GEMINI_API_KEY?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 }
 
 export interface SessionPayload {

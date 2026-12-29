@@ -13,8 +13,43 @@ interface SettingsMap {
   owner_email: string;
 }
 
+interface ConnectionRow {
+  id: string;
+  kind: 'google_oauth' | 'gmail_imap' | 'ntfy';
+  label: string;
+  account_email: string | null;
+  status: 'active' | 'needs_reauth' | 'error';
+  has_credentials: boolean;
+}
+
+interface MappingRow {
+  id: string;
+  connection_id: string;
+  kind: 'sheet' | 'tasklist' | 'calendar' | 'docs';
+  external_id: string;
+  display_name: string;
+  purpose: string;
+  column_map: Record<string, string> | null;
+  is_default: boolean;
+}
+
+interface DiscoveredResources {
+  taskLists: Array<{ id: string; title: string }>;
+  calendars: Array<{ id: string; summary: string; primary?: boolean }>;
+}
+
+interface SheetPreview {
+  spreadsheetId: string;
+  title: string;
+  tabs: string[];
+  activeTab: string;
+  rows: string[][];
+}
+
 export function SettingsScreen() {
   const [settings, setSettings] = useState<SettingsMap | null>(null);
+  const [connections, setConnections] = useState<ConnectionRow[]>([]);
+  const [mappings, setMappings] = useState<MappingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -22,20 +57,66 @@ export function SettingsScreen() {
   const [testing, setTesting] = useState<'primary' | 'lite' | null>(null);
   const [testResult, setTestResult] = useState<string | null>(null);
 
-  async function load() {
+  // Add Google account form
+  const [newGoogleLabel, setNewGoogleLabel] = useState('');
+  const [connBusy, setConnBusy] = useState(false);
+
+  // Mappings wizard state
+  const [mapConnId, setMapConnId] = useState('');
+  const [discovered, setDiscovered] = useState<DiscoveredResources | null>(null);
+  const [discoverBusy, setDiscoverBusy] = useState(false);
+  const [selectedKind, setSelectedKind] = useState<'tasklist' | 'calendar'>('tasklist');
+  const [selectedExtId, setSelectedExtId] = useState('');
+  const [selectedPurpose, setSelectedPurpose] = useState('tasks');
+  const [selectedDefault, setSelectedDefault] = useState(true);
+
+  // Sheet preview wizard state
+  const [sheetUrl, setSheetUrl] = useState('');
+  const [sheetTab, setSheetTab] = useState('');
+  const [sheetPurpose, setSheetPurpose] = useState('log');
+  const [sheetPreview, setSheetPreview] = useState<SheetPreview | null>(null);
+  const [sheetCols, setSheetCols] = useState({
+    title: 'A',
+    due: 'B',
+    status: 'C',
+    category: 'D',
+    notes: 'E',
+  });
+
+  async function loadAll() {
     setLoading(true);
     setError(null);
-    const res = await apiFetch<SettingsMap>('/api/settings');
+    const [sRes, cRes, mRes] = await Promise.all([
+      apiFetch<SettingsMap>('/api/settings'),
+      apiFetch<ConnectionRow[]>('/api/connections'),
+      apiFetch<MappingRow[]>('/api/mappings'),
+    ]);
     setLoading(false);
-    if (!res.ok) {
-      setError(res.error);
+    if (!sRes.ok) {
+      setError(sRes.error);
       return;
     }
-    setSettings(res.data);
+    setSettings(sRes.data);
+    if (cRes.ok) {
+      setConnections(cRes.data);
+      const firstActiveGoogle = cRes.data.find(
+        (c) => c.kind === 'google_oauth' && c.status === 'active',
+      );
+      if (firstActiveGoogle && !mapConnId) setMapConnId(firstActiveGoogle.id);
+    }
+    if (mRes.ok) setMappings(mRes.data);
   }
 
   useEffect(() => {
-    void load();
+    void loadAll();
+    const params = new URLSearchParams(window.location.search);
+    const oauth = params.get('oauth');
+    if (oauth === 'connected') {
+      const email = params.get('email');
+      setStatus(`Google account connected${email ? `: ${email}` : ''}.`);
+    } else if (oauth === 'error') {
+      setError(`Google OAuth error: ${params.get('reason') ?? 'unknown'}`);
+    }
   }, []);
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
@@ -57,7 +138,7 @@ export function SettingsScreen() {
     setStatus('Settings saved.');
   }
 
-  async function handleTest(slot: 'primary' | 'lite') {
+  async function handleTestModel(slot: 'primary' | 'lite') {
     if (!settings) return;
     const model = slot === 'primary' ? settings.model_primary : settings.model_lite;
     setTesting(slot);
@@ -78,6 +159,169 @@ export function SettingsScreen() {
     setTestResult(`${res.data.model} responded "${res.data.reply}" in ${res.data.latencyMs} ms.`);
   }
 
+  async function startGoogleOAuth(connectionId: string) {
+    setConnBusy(true);
+    setError(null);
+    const res = await apiFetch<{ authUrl: string }>(
+      `/api/connections/${connectionId}/oauth/start`,
+    );
+    setConnBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    window.location.href = res.data.authUrl;
+  }
+
+  async function handleAddGoogle(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const label = newGoogleLabel.trim() || 'Google Account';
+    setConnBusy(true);
+    setError(null);
+    const created = await apiFetch<ConnectionRow>('/api/connections', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'google_oauth', label }),
+    });
+    if (!created.ok) {
+      setConnBusy(false);
+      setError(created.error);
+      return;
+    }
+    setNewGoogleLabel('');
+    setConnections((prev) => [...prev, created.data]);
+    await startGoogleOAuth(created.data.id);
+  }
+
+  async function handleTestConnection(conn: ConnectionRow) {
+    setError(null);
+    setStatus(null);
+    const res = await apiFetch<{ status: string; taskListCount?: number; calendarCount?: number }>(
+      `/api/connections/${conn.id}/test`,
+      { method: 'POST' },
+    );
+    if (!res.ok) {
+      setError(`${conn.label}: ${res.error}`);
+      void loadAll();
+      return;
+    }
+    setStatus(
+      `${conn.label} is active (${res.data.taskListCount ?? 0} task lists, ${res.data.calendarCount ?? 0} calendars).`,
+    );
+  }
+
+  async function handleDeleteConnection(id: string) {
+    const res = await apiFetch(`/api/connections/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setConnections((prev) => prev.filter((c) => c.id !== id));
+    setMappings((prev) => prev.filter((m) => m.connection_id !== id));
+  }
+
+  async function handleDiscover() {
+    if (!mapConnId) return;
+    setDiscoverBusy(true);
+    setError(null);
+    const res = await apiFetch<DiscoveredResources>(`/api/connections/${mapConnId}/discover`, {
+      method: 'POST',
+    });
+    setDiscoverBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setDiscovered(res.data);
+    if (selectedKind === 'tasklist' && res.data.taskLists[0]) {
+      setSelectedExtId(res.data.taskLists[0].id);
+    } else if (selectedKind === 'calendar' && res.data.calendars[0]) {
+      setSelectedExtId(res.data.calendars[0].id);
+    }
+  }
+
+  async function handleSaveListOrCalMapping() {
+    if (!mapConnId || !selectedExtId || !discovered) return;
+    const item =
+      selectedKind === 'tasklist'
+        ? discovered.taskLists.find((t) => t.id === selectedExtId)
+        : discovered.calendars.find((c) => c.id === selectedExtId);
+    const displayName =
+      item && 'title' in item ? item.title : item && 'summary' in item ? item.summary : selectedExtId;
+
+    const res = await apiFetch<MappingRow>('/api/mappings', {
+      method: 'POST',
+      body: JSON.stringify({
+        connection_id: mapConnId,
+        kind: selectedKind,
+        external_id: selectedExtId,
+        display_name: displayName,
+        purpose: selectedPurpose,
+        is_default: selectedDefault,
+      }),
+    });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setStatus(`Mapped "${res.data.display_name}" as ${res.data.kind} (${res.data.purpose}).`);
+    void loadAll();
+  }
+
+  async function handlePreviewSheet(tabOverride?: string) {
+    if (!mapConnId || !sheetUrl.trim()) return;
+    setError(null);
+    const res = await apiFetch<SheetPreview>('/api/mappings/preview-sheet', {
+      method: 'POST',
+      body: JSON.stringify({
+        connection_id: mapConnId,
+        spreadsheet_url_or_id: sheetUrl.trim(),
+        tab_name: tabOverride ?? (sheetTab || undefined),
+      }),
+    });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setSheetPreview(res.data);
+    setSheetTab(res.data.activeTab);
+  }
+
+  async function handleSaveSheetMapping() {
+    if (!mapConnId || !sheetPreview) return;
+    const res = await apiFetch<MappingRow>('/api/mappings', {
+      method: 'POST',
+      body: JSON.stringify({
+        connection_id: mapConnId,
+        kind: 'sheet',
+        external_id: sheetPreview.spreadsheetId,
+        display_name: `${sheetPreview.title} (${sheetTab || sheetPreview.activeTab})`,
+        purpose: sheetPurpose,
+        column_map: {
+          _tab: sheetTab || sheetPreview.activeTab,
+          ...sheetCols,
+        },
+        is_default: true,
+      }),
+    });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setStatus(`Connected sheet "${res.data.display_name}".`);
+    setSheetPreview(null);
+    setSheetUrl('');
+    void loadAll();
+  }
+
+  async function handleDeleteMapping(id: string) {
+    const res = await apiFetch(`/api/mappings/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setMappings((prev) => prev.filter((m) => m.id !== id));
+  }
+
   if (loading) {
     return (
       <p className="text-sm text-[var(--color-ink-muted)]" role="status">
@@ -92,7 +336,7 @@ export function SettingsScreen() {
         <p className="text-sm text-[var(--color-danger)]">{error ?? 'Could not load settings.'}</p>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={() => void loadAll()}
           className="tap-target mt-4 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)]"
         >
           Retry
@@ -101,8 +345,10 @@ export function SettingsScreen() {
     );
   }
 
+  const googleConnections = connections.filter((c) => c.kind === 'google_oauth');
+
   return (
-    <form onSubmit={handleSave} className="space-y-8">
+    <div className="space-y-8">
       <div>
         <h1
           className="text-3xl leading-tight text-[var(--color-ink)]"
@@ -111,123 +357,10 @@ export function SettingsScreen() {
           Settings
         </h1>
         <p className="mt-2 max-w-[60ch] text-sm text-[var(--color-ink-muted)]">
-          Model routing, daily Gemini request budget, and local brief schedule. Keys stay strictly
-          server-side in Worker secrets.
+          Manage external accounts, sheet/list/calendar mappings, Gemini models, and your brief
+          schedule. All secrets stay encrypted server-side.
         </p>
       </div>
-
-      <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-        <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
-          Gemini models & budget
-        </h2>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="model-primary"
-              className="block text-xs text-[var(--color-ink-muted)]"
-            >
-              Primary model (chat, briefs, wraps)
-            </label>
-            <div className="mt-1 flex gap-2">
-              <input
-                id="model-primary"
-                type="text"
-                value={settings.model_primary}
-                onChange={(e) => setSettings({ ...settings, model_primary: e.target.value })}
-                className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
-              />
-              <button
-                type="button"
-                disabled={testing !== null}
-                onClick={() => void handleTest('primary')}
-                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50"
-              >
-                {testing === 'primary' ? 'Testing…' : 'Test'}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="model-lite" className="block text-xs text-[var(--color-ink-muted)]">
-              Lite model (fallback & background jobs)
-            </label>
-            <div className="mt-1 flex gap-2">
-              <input
-                id="model-lite"
-                type="text"
-                value={settings.model_lite}
-                onChange={(e) => setSettings({ ...settings, model_lite: e.target.value })}
-                className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
-              />
-              <button
-                type="button"
-                disabled={testing !== null}
-                onClick={() => void handleTest('lite')}
-                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50"
-              >
-                {testing === 'lite' ? 'Testing…' : 'Test'}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="max-w-[200px]">
-          <label htmlFor="budget-rpd" className="block text-xs text-[var(--color-ink-muted)]">
-            Daily AI budget (RPD)
-          </label>
-          <input
-            id="budget-rpd"
-            type="number"
-            min={1}
-            max={5000}
-            value={settings.budget_rpd}
-            onChange={(e) => setSettings({ ...settings, budget_rpd: e.target.value })}
-            className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
-          />
-        </div>
-
-        {testResult && (
-          <p className="text-xs text-[var(--color-accent)]" role="status">
-            {testResult}
-          </p>
-        )}
-      </section>
-
-      <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-        <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
-          Schedule
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <label className="text-xs text-[var(--color-ink-muted)]">
-            Timezone
-            <input
-              type="text"
-              value={settings.tz}
-              onChange={(e) => setSettings({ ...settings, tz: e.target.value })}
-              className="tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
-            />
-          </label>
-          <label className="text-xs text-[var(--color-ink-muted)]">
-            Morning brief time
-            <input
-              type="time"
-              value={settings.brief_time}
-              onChange={(e) => setSettings({ ...settings, brief_time: e.target.value })}
-              className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
-            />
-          </label>
-          <label className="text-xs text-[var(--color-ink-muted)]">
-            Evening wrap time
-            <input
-              type="time"
-              value={settings.wrap_time}
-              onChange={(e) => setSettings({ ...settings, wrap_time: e.target.value })}
-              className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
-            />
-          </label>
-        </div>
-      </section>
 
       {error && (
         <p role="alert" className="text-sm text-[var(--color-danger)]">
@@ -240,13 +373,446 @@ export function SettingsScreen() {
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:opacity-60"
-      >
-        {saving ? 'Saving…' : 'Save settings'}
-      </button>
-    </form>
+      {/* Connections */}
+      <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
+        <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+          Connections
+        </h2>
+
+        {connections.length === 0 ? (
+          <p className="text-sm text-[var(--color-ink-muted)]">
+            No external accounts connected yet. Add a Google account below.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {connections.map((conn) => (
+              <li
+                key={conn.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3"
+              >
+                <div>
+                  <p className="text-sm text-[var(--color-ink)]">
+                    {conn.label}{' '}
+                    <span
+                      className={`ml-2 text-xs uppercase ${
+                        conn.status === 'active'
+                          ? 'text-[var(--color-accent)]'
+                          : 'text-[var(--color-danger)]'
+                      }`}
+                    >
+                      {conn.status}
+                    </span>
+                  </p>
+                  <p className="text-xs text-[var(--color-ink-muted)]">
+                    {conn.kind}
+                    {conn.account_email ? ` · ${conn.account_email}` : ''}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {conn.kind === 'google_oauth' && (
+                    <button
+                      type="button"
+                      disabled={connBusy}
+                      onClick={() => void startGoogleOAuth(conn.id)}
+                      className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-3 text-xs text-[var(--color-accent)]"
+                    >
+                      {conn.has_credentials ? 'Reconnect' : 'Connect'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleTestConnection(conn)}
+                    className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)]"
+                  >
+                    Test
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteConnection(conn.id)}
+                    className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-danger)]"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <form onSubmit={handleAddGoogle} className="flex flex-col gap-2 pt-2 sm:flex-row">
+          <label htmlFor="new-google-label" className="sr-only">
+            Label for new Google account
+          </label>
+          <input
+            id="new-google-label"
+            type="text"
+            value={newGoogleLabel}
+            onChange={(e) => setNewGoogleLabel(e.target.value)}
+            placeholder="Label (e.g. University Google)"
+            className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+          />
+          <button
+            type="submit"
+            disabled={connBusy}
+            className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] disabled:opacity-60"
+          >
+            Add Google account
+          </button>
+        </form>
+      </section>
+
+      {/* Mappings wizard */}
+      <section className="space-y-5 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
+        <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+          Mappings wizard
+        </h2>
+
+        {mappings.length > 0 && (
+          <ul className="space-y-2">
+            {mappings.map((m) => (
+              <li
+                key={m.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 py-2 text-xs"
+              >
+                <div>
+                  <span className="text-[var(--color-ink)]">{m.display_name}</span>
+                  <span className="ml-2 text-[var(--color-ink-muted)]">
+                    {m.kind} · {m.purpose}
+                    {m.is_default ? ' · default' : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteMapping(m.id)}
+                  className="min-h-[36px] cursor-pointer px-2 text-[var(--color-danger)]"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {googleConnections.length === 0 ? (
+          <p className="text-xs text-[var(--color-ink-muted)]">
+            Connect a Google account above to map task lists, calendars, and sheets.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <label className="sr-only" htmlFor="map-conn-select">
+                Google connection
+              </label>
+              <select
+                id="map-conn-select"
+                value={mapConnId}
+                onChange={(e) => {
+                  setMapConnId(e.target.value);
+                  setDiscovered(null);
+                  setSheetPreview(null);
+                }}
+                className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+              >
+                <option value="">Choose account…</option>
+                {googleConnections.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label} ({c.status})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={!mapConnId || discoverBusy}
+                onClick={() => void handleDiscover()}
+                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] disabled:opacity-50"
+              >
+                {discoverBusy ? 'Loading…' : 'Load lists & calendars'}
+              </button>
+            </div>
+
+            {discovered && (
+              <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3">
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <select
+                    aria-label="Mapping kind"
+                    value={selectedKind}
+                    onChange={(e) => {
+                      const next = e.target.value as 'tasklist' | 'calendar';
+                      setSelectedKind(next);
+                      setSelectedExtId(
+                        next === 'tasklist'
+                          ? discovered.taskLists[0]?.id ?? ''
+                          : discovered.calendars[0]?.id ?? '',
+                      );
+                    }}
+                    className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-xs text-[var(--color-ink)]"
+                  >
+                    <option value="tasklist">Task list</option>
+                    <option value="calendar">Calendar</option>
+                  </select>
+                  <select
+                    aria-label="External resource"
+                    value={selectedExtId}
+                    onChange={(e) => setSelectedExtId(e.target.value)}
+                    className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-xs text-[var(--color-ink)]"
+                  >
+                    {(selectedKind === 'tasklist'
+                      ? discovered.taskLists.map((t) => ({ id: t.id, name: t.title }))
+                      : discovered.calendars.map((c) => ({ id: c.id, name: c.summary }))
+                    ).map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    aria-label="Purpose"
+                    value={selectedPurpose}
+                    onChange={(e) => setSelectedPurpose(e.target.value)}
+                    placeholder="Purpose (tasks, study)"
+                    className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-xs text-[var(--color-ink)]"
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 text-xs text-[var(--color-ink-muted)]">
+                    <input
+                      type="checkbox"
+                      checked={selectedDefault}
+                      onChange={(e) => setSelectedDefault(e.target.checked)}
+                    />
+                    Default destination for {selectedKind}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveListOrCalMapping()}
+                    className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)]"
+                  >
+                    Save mapping
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3">
+              <p className="text-xs text-[var(--color-ink-muted)]">Connect a Google Sheet</p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  aria-label="Google Sheet URL or ID"
+                  value={sheetUrl}
+                  onChange={(e) => setSheetUrl(e.target.value)}
+                  placeholder="Paste Google Sheets URL or ID"
+                  className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 text-xs text-[var(--color-ink)]"
+                />
+                <button
+                  type="button"
+                  disabled={!mapConnId || !sheetUrl.trim()}
+                  onClick={() => void handlePreviewSheet()}
+                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] disabled:opacity-50"
+                >
+                  Preview
+                </button>
+              </div>
+
+              {sheetPreview && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-[var(--color-ink)]">{sheetPreview.title}</span>
+                    <select
+                      aria-label="Sheet tab"
+                      value={sheetTab}
+                      onChange={(e) => {
+                        setSheetTab(e.target.value);
+                        void handlePreviewSheet(e.target.value);
+                      }}
+                      className="min-h-[36px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-[var(--color-ink)]"
+                    >
+                      {sheetPreview.tabs.map((tab) => (
+                        <option key={tab} value={tab}>
+                          {tab}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      aria-label="Sheet purpose"
+                      value={sheetPurpose}
+                      onChange={(e) => setSheetPurpose(e.target.value)}
+                      placeholder="Purpose (log, tasks, grades)"
+                      className="min-h-[36px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-[var(--color-ink)]"
+                    />
+                  </div>
+
+                  {sheetPreview.rows.length > 0 && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <tbody>
+                          {sheetPreview.rows.map((r, ri) => (
+                            <tr key={ri} className="border-b border-[var(--color-border)]">
+                              {r.map((cell, ci) => (
+                                <td key={ci} className="px-2 py-1 text-[var(--color-ink-muted)]">
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                    {(['title', 'due', 'status', 'category', 'notes'] as const).map((field) => (
+                      <label key={field} className="text-xs capitalize text-[var(--color-ink-muted)]">
+                        {field}
+                        <input
+                          type="text"
+                          maxLength={3}
+                          value={sheetCols[field]}
+                          onChange={(e) =>
+                            setSheetCols({ ...sheetCols, [field]: e.target.value.toUpperCase() })
+                          }
+                          className="tabular-nums mt-1 min-h-[36px] w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-xs text-[var(--color-ink)]"
+                        />
+                      </label>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveSheetMapping()}
+                    className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)]"
+                  >
+                    Save sheet mapping
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Gemini & Schedule form */}
+      <form onSubmit={handleSave} className="space-y-6">
+        <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
+          <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+            Gemini models & budget
+          </h2>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="model-primary" className="block text-xs text-[var(--color-ink-muted)]">
+                Primary model (chat, briefs, wraps)
+              </label>
+              <div className="mt-1 flex gap-2">
+                <input
+                  id="model-primary"
+                  type="text"
+                  value={settings.model_primary}
+                  onChange={(e) => setSettings({ ...settings, model_primary: e.target.value })}
+                  className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+                />
+                <button
+                  type="button"
+                  disabled={testing !== null}
+                  onClick={() => void handleTestModel('primary')}
+                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50"
+                >
+                  {testing === 'primary' ? 'Testing…' : 'Test'}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="model-lite" className="block text-xs text-[var(--color-ink-muted)]">
+                Lite model (fallback & background jobs)
+              </label>
+              <div className="mt-1 flex gap-2">
+                <input
+                  id="model-lite"
+                  type="text"
+                  value={settings.model_lite}
+                  onChange={(e) => setSettings({ ...settings, model_lite: e.target.value })}
+                  className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+                />
+                <button
+                  type="button"
+                  disabled={testing !== null}
+                  onClick={() => void handleTestModel('lite')}
+                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50"
+                >
+                  {testing === 'lite' ? 'Testing…' : 'Test'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="max-w-[200px]">
+            <label htmlFor="budget-rpd" className="block text-xs text-[var(--color-ink-muted)]">
+              Daily AI budget (RPD)
+            </label>
+            <input
+              id="budget-rpd"
+              type="number"
+              min={1}
+              max={5000}
+              value={settings.budget_rpd}
+              onChange={(e) => setSettings({ ...settings, budget_rpd: e.target.value })}
+              className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+            />
+          </div>
+
+          {testResult && (
+            <p className="text-xs text-[var(--color-accent)]" role="status">
+              {testResult}
+            </p>
+          )}
+        </section>
+
+        <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
+          <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+            Schedule
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="text-xs text-[var(--color-ink-muted)]">
+              Timezone
+              <input
+                type="text"
+                value={settings.tz}
+                onChange={(e) => setSettings({ ...settings, tz: e.target.value })}
+                className="tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+              />
+            </label>
+            <label className="text-xs text-[var(--color-ink-muted)]">
+              Morning brief time
+              <input
+                type="time"
+                value={settings.brief_time}
+                onChange={(e) => setSettings({ ...settings, brief_time: e.target.value })}
+                className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+              />
+            </label>
+            <label className="text-xs text-[var(--color-ink-muted)]">
+              Evening wrap time
+              <input
+                type="time"
+                value={settings.wrap_time}
+                onChange={(e) => setSettings({ ...settings, wrap_time: e.target.value })}
+                className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+              />
+            </label>
+          </div>
+        </section>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:opacity-60"
+        >
+          {saving ? 'Saving…' : 'Save settings'}
+        </button>
+      </form>
+    </div>
   );
 }

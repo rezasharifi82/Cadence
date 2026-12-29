@@ -13,6 +13,31 @@ interface MeResponse {
   expiresAt: string;
 }
 
+interface ConnectionSummary {
+  id: string;
+  kind: string;
+  label: string;
+  account_email: string | null;
+  status: string;
+}
+
+function getInitialScreen(): ScreenId {
+  if (typeof window === 'undefined') return 'today';
+  const param = new URLSearchParams(window.location.search).get('screen');
+  if (
+    param === 'today' ||
+    param === 'chat' ||
+    param === 'tasks' ||
+    param === 'week' ||
+    param === 'wrapped' ||
+    param === 'accuracy' ||
+    param === 'settings'
+  ) {
+    return param;
+  }
+  return 'today';
+}
+
 const SCREENS: Array<{ id: ScreenId; label: string; headline: string; note: string }> = [
   {
     id: 'today',
@@ -69,7 +94,17 @@ export function App() {
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [activeScreen, setActiveScreen] = useState<ScreenId>('today');
+  const [activeScreen, setActiveScreen] = useState<ScreenId>(() => getInitialScreen());
+  const [reauthConnections, setReauthConnections] = useState<ConnectionSummary[]>([]);
+
+  async function refreshReauthBanner() {
+    const res = await apiFetch<ConnectionSummary[]>('/api/connections');
+    if (res.ok) {
+      setReauthConnections(
+        res.data.filter((c) => c.kind === 'google_oauth' && c.status === 'needs_reauth'),
+      );
+    }
+  }
 
   async function checkSession() {
     setAuth({ status: 'loading' });
@@ -80,6 +115,7 @@ export function App() {
         user: res.data.user,
         expiresAt: res.data.expiresAt,
       });
+      void refreshReauthBanner();
       return;
     }
     if (res.status === 401) {
@@ -264,6 +300,26 @@ export function App() {
           })}
         </nav>
       </header>
+
+      {reauthConnections.length > 0 && (
+        <div
+          role="alert"
+          className="border-b border-[var(--color-danger)] bg-[var(--color-surface-1)]"
+        >
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-2 text-xs">
+            <span className="text-[var(--color-danger)]">
+              Reconnect required for: {reauthConnections.map((c) => c.label).join(', ')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveScreen('settings')}
+              className="min-h-[36px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-danger)] px-3 text-xs text-[var(--color-ink)] hover:border-[var(--color-accent)]"
+            >
+              Reconnect in Settings
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto max-w-3xl px-5 py-10">
         {activeScreen === 'chat' ? (

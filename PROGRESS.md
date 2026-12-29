@@ -134,3 +134,34 @@ Tracks completed phases, open items, blockers, and decisions made.
 
 ### Open / Next
 - **Blocked on Gate 3 (Google Cloud + OAuth):** User creates Google Cloud project, enables Tasks/Calendar/Sheets/Docs APIs (no Gmail API), creates Web OAuth client with local redirect URI `http://127.0.0.1:8787/api/connections/oauth/callback`, and puts `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.dev.vars` before **P5 — Google connections**.
+
+## P5 — Google connections (Complete — 2026-12-30)
+
+### What was built
+- **Google OAuth PKCE + encrypted token vault (`worker/google/oauth.ts`, `worker/types.ts`):**
+  - Exact sensitive-only scopes (`SPEC.md` §9.1 — zero `gmail.*` scopes).
+  - PKCE `S256`, state stored in KV (`600s` TTL), tokens encrypted at rest via AES-GCM-256 (`TOKEN_ENC_KEY`), refresh-token preservation on reconnect, auto-refresh on expiry or `401`, and automatic `status = 'needs_reauth'` + `GoogleReauthError` on `invalid_grant`/revocation.
+- **Google API clients (`worker/google/apis.ts`):**
+  - Tasks (`listTaskLists`, `insertGoogleTask`, `completeGoogleTask`), Calendar (`listCalendars`, `listCalendarEvents`, `insertCalendarEvent`), Sheets (`extractSpreadsheetId`, `columnLetterToIndex`, `buildSheetRowValues`, `getSpreadsheetMeta`, `previewSheetRows`, `appendSheetRow`), and Docs (`readGoogleDocText`).
+- **Transactional-ish proposal executor (`worker/google/executor.ts`):**
+  - Inserts local calibrated tasks, executes Google Tasks / Calendar / Sheet writes using real mapped destinations, stores `external_refs`, and isolates per-item failures (e.g. expired Calendar token never blocks Tasks writes).
+- **Routes (`worker/routes/connections.ts`, `worker/routes/mappings.ts`, `worker/index.ts`, `worker/routes/chat.ts`):**
+  - Connection CRUD, OAuth start/callback, resource discovery, connection test, mapping CRUD, sheet preview (5 rows). Never exposes `encrypted_blob`.
+  - Chat intake prompt now receives real mappings + top 10 open tasks; `POST /api/chat/proposal/confirm` now runs `executeConfirmedProposal` and records the recap with external links and per-item failures.
+- **UI (`src/App.tsx`, `src/screens/SettingsScreen.tsx`):**
+  - Global `needs_reauth` banner with Reconnect button below `<header>`, `?screen=settings` deep-link support for OAuth callback.
+  - Connections manager (add/connect/reconnect/test/remove Google accounts) and Mappings wizard (discover task lists & calendars, preview Google Sheet first 5 rows & map column letters).
+- **Tests (`tests/google-oauth.test.ts`):** 5 new Vitest tests covering no-Gmail-scope invariant, PKCE generation, sheet ID extraction, sparse column mapping, and executor per-item error isolation.
+
+### Verification
+- `npm run typecheck` passed (DOM + Worker configs).
+- `npm run test` passed (`23 passed (23)` across 5 test files).
+- `npm run build` passed (`83.65 kB` gzip JS, well under `250 KB` budget).
+- Live `wrangler dev` smoke check passed:
+  - `POST /api/connections` → `GET /api/connections/:id/oauth/start` produced valid `accounts.google.com` PKCE `S256` offline URL with `redirect_uri=http://127.0.0.1:8787/api/connections/oauth/callback` and `has gmail scope: false`.
+  - `needs_reauth` status returned in `/api/connections` with `encrypted_blob` never exposed.
+  - Synthetic smoke connection cleaned up.
+
+### Open / Next
+- **User live click-through pending:** Run `npm run worker:dev`, open `http://127.0.0.1:8787`, log in (`123456`), connect Google in **Settings → Connections**, map a Task list / Calendar / Sheet, and confirm a chat proposal to test real Google writes and optional revoke → `needs_reauth` banner.
+- **Blocked on Gate 4 (Gmail App Password):** For **P6 — Gmail + files + web**, enable 2-Step Verification and create a Gmail App Password named `Cadence` (entered in Settings → Connections in P6 — never pasted into chat).

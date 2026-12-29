@@ -5,6 +5,8 @@ import { settingsRoutes } from './routes/settings';
 import { chatRoutes } from './routes/chat';
 import { taskRoutes } from './routes/tasks';
 import { accuracyRoutes } from './routes/accuracy';
+import { connectionRoutes } from './routes/connections';
+import { mappingRoutes } from './routes/mappings';
 import { err, ok } from './lib/response';
 
 const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
@@ -24,6 +26,8 @@ app.route('/', settingsRoutes);
 app.route('/', chatRoutes);
 app.route('/', taskRoutes);
 app.route('/', accuracyRoutes);
+app.route('/', connectionRoutes);
+app.route('/', mappingRoutes);
 
 app.all('/api/*', (c) => err(c, 'Not found', 404));
 

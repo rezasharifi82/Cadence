@@ -6,6 +6,11 @@ import { err, ok } from '../lib/response';
 import { callGemini, getDailyBudgetStatus, type GeminiContent } from '../gemini/client';
 import { formatCalibrationSummary, type EstimationStatRow } from '../lib/estimator';
 import {
+  executeConfirmedProposal,
+  formatMappingsSummary,
+  loadMappingsWithStatus,
+} from '../google/executor';
+import {
   buildIntakeSystemPrompt,
   countQuestionsAsked,
   INTAKE_RESPONSE_SCHEMA,
@@ -177,10 +182,29 @@ chatRoutes.post('/api/chat', requireAuth, async (c) => {
   const statRows = await c.env.DB.prepare(
     'SELECT scope, n, mu_log_ratio, var_log_ratio FROM estimation_stats',
   ).all<EstimationStatRow>();
-  const systemInstruction = `${buildIntakeSystemPrompt(questionsAsked, {
-    todayIso: new Date().toISOString(),
-    tz: cfg.tz,
-  })}\n\n${formatCalibrationSummary(statRows.results ?? [])}`;
+  const mappings = await loadMappingsWithStatus(c.env.DB);
+  const openTasks = await c.env.DB.prepare(
+    "SELECT title, due_at, est_cal_min FROM tasks WHERE status IN ('open', 'in_progress') ORDER BY COALESCE(priority,0) DESC, due_at ASC LIMIT 10",
+  ).all<{ title: string; due_at: string | null; est_cal_min: number | null }>();
+  const taskContext =
+    (openTasks.results ?? []).length > 0
+      ? `Open tasks (top 10):\n${(openTasks.results ?? [])
+          .map((t) => `- ${t.title}${t.est_cal_min ? ` (~${t.est_cal_min}m)` : ''}${t.due_at ? ` due ${t.due_at.slice(0, 10)}` : ''}`)
+          .join('\n')}`
+      : 'Open tasks: none.';
+
+  const systemInstruction = [
+    buildIntakeSystemPrompt(questionsAsked, {
+      todayIso: new Date().toISOString(),
+      tz: cfg.tz,
+    }),
+    '',
+    formatCalibrationSummary(statRows.results ?? []),
+    '',
+    formatMappingsSummary(mappings),
+    '',
+    taskContext,
+  ].join('\n');
 
   return streamSSE(c, async (stream) => {
     await stream.writeSSE({
@@ -283,14 +307,33 @@ chatRoutes.post('/api/chat/proposal/confirm', requireAuth, async (c) => {
     return err(c, 'Proposal needs a title and at least one subtask', 400);
   }
 
-  const totalMin = subtasks.reduce((sum, s) => {
-    const m = typeof s?.est_raw_min === 'number' ? s.est_raw_min : 0;
-    return sum + Math.max(0, m);
-  }, 0);
+  const exec = await executeConfirmedProposal(c.env, {
+    title,
+    subtasks: subtasks as IntakeProposal['subtasks'],
+    calendar_blocks: Array.isArray(proposal.calendar_blocks) ? proposal.calendar_blocks : [],
+    sheet_writes: Array.isArray(proposal.sheet_writes) ? proposal.sheet_writes : [],
+    questions_remaining: 0,
+  });
+
+  const recapLines = [
+    `Confirmed "${title}": created ${exec.tasksCreated.length} task${exec.tasksCreated.length === 1 ? '' : 's'}.`,
+  ];
+  if (exec.googleWrites.length > 0) {
+    recapLines.push('External writes:');
+    for (const w of exec.googleWrites) {
+      recapLines.push(`- ${w.kind}: ${w.title}${w.link ? ` (${w.link})` : w.detail ? ` (${w.detail})` : ''}`);
+    }
+  }
+  if (exec.failures.length > 0) {
+    recapLines.push('Skipped / failed:');
+    for (const f of exec.failures) {
+      recapLines.push(`- ${f.target}: ${f.error}`);
+    }
+  }
 
   const ackTurn: IntakeTurn = {
     kind: 'ack',
-    text: `Plan confirmed: "${title}" (${subtasks.length} subtask${subtasks.length === 1 ? '' : 's'}, ~${totalMin} min raw). External Google Tasks, Calendar, and Sheet writes run once connections are wired in P5.`,
+    text: recapLines.join('\n'),
   };
 
   const id = crypto.randomUUID();
@@ -302,7 +345,10 @@ chatRoutes.post('/api/chat/proposal/confirm', requireAuth, async (c) => {
 
   return ok(c, {
     confirmed: true,
-    writesExecuted: false,
+    writesExecuted: exec.googleWrites.length > 0,
+    tasksCreated: exec.tasksCreated,
+    googleWrites: exec.googleWrites,
+    failures: exec.failures,
     ackId: id,
     message: ackTurn.text,
   });

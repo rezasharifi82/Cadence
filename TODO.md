@@ -24,7 +24,7 @@ Rules: tick only when the phase's DoD is fully true. After each phase: commit (m
   Tasks CRUD, quick-add with calibrated estimates, timer, completion actuals, `estimation_stats` EWMA update, Accuracy screen. Vitest green for estimator + state machine.
   *DoD:* quick-add→complete-with-actual→Accuracy screen shows updated factor; estimates visibly adapt after ~5 completed tasks.
 
-- [ ] **P5 — Google connections** *(Gate 3: Google Cloud + OAuth)*
+- [x] **P5 — Google connections** *(Gate 3: Google Cloud + OAuth)*
   OAuth flow (PKCE, encrypted tokens, refresh, `needs_reauth` banner), Tasks/Calendar/Sheets/Docs tools, mappings wizard with preview, executor behind Confirm (proposal → real Google writes + `external_refs`).
   *DoD:* confirmed proposal lands a Google Task + Calendar event + Sheet row; revoke test → `needs_reauth` banner.
 
