@@ -204,3 +204,39 @@ Tracks completed phases, open items, blockers, and decisions made.
 ### Open / Next
 - **User live Gmail check:** Enter your Gmail address and 16-character App Password in **Settings → Connections → Add Gmail (IMAP + App Password)**, click **Sync unread**, and ask Chat `"What's unread in my Gmail?"`.
 - **Next phase:** **P7 — Cron intelligence: briefs, wraps, weekly** (no credential gate).
+
+## P7 — Cron intelligence: briefs, wraps, weekly (Complete — 2026-12-30)
+
+### GitHub remote wired
+- Connected `origin` → `https://github.com/rezasharifi82/Cadence.git`, merged initial `LICENSE`/`README.md` commit cleanly (`--allow-unrelated-histories`), and pushed `P0`–`P6` to `main` (`ff01248`).
+
+### What was built
+- **Timezone-aware cron scheduler (`worker/cron/scheduler.ts`):**
+  - `getLocalTimeParts`, `parseHHMM`, `isInWindow`, `evaluateCronTriggers` (morning brief, evening wrap, Sunday weekly plan), and `runScheduledCron` with strict `(date, type)` dedupe against D1.
+  - Wired into `worker/index.ts` `scheduled()` handler (single `*/15 * * * *` cron trigger).
+- **Brief pipelines (`worker/cron/briefs.ts`):**
+  - Follows `SPEC.md` §11.4 JSON schema with budget guard (postpones cleanly when `budget_rpd` hit) and deterministic fallbacks when Gemini is unavailable:
+    - Morning brief (4 scenes: `hero`, `timeline`, `task` First move, `risk`).
+    - Evening wrap (6 scenes: `hero`, `stat` completed, `stat` focus minutes by category, `stat` accuracy, `stat` streak, `share` card).
+    - Weekly plan (7 `week_day` scenes over next 7 days).
+- **Routes (`worker/routes/briefs.ts`):** `GET /api/today`, `GET /api/briefs`, `GET /api/briefs/:date`, `POST /api/briefs/generate?type=&date=&force=`.
+- **Cinematic UI & lazy code-splitting (`src/motion/useScrollScrub.ts`, `src/screens/TodayScreen.tsx`, `src/screens/WrappedScreen.tsx`, `src/screens/WeekScreen.tsx`, `src/App.tsx`):**
+  - `useScrollScrub` hook implementing `cinematic-scroll` exponential follow (`s += (goal - s) * (1 - exp(-dt/120))`) forward & backward, reading plateaus, and instant `prefers-reduced-motion` static fallback.
+  - `TodayScreen`: sticky 4-scene scroll film + compact open-task list below.
+  - `WrappedScreen`: 6-scene nightly recap with scrubber, Play/Pause auto-advance, past wraps selector, and local `<canvas>` 1080×1350 PNG share card download.
+  - `WeekScreen`: 7-day plan with drag-free tap-to-reschedule (`PATCH /api/tasks/:id`).
+  - All three screens lazy-loaded via `React.lazy()`.
+- **Scripts & tests (`scripts/force-brief.ts`, `scripts/force-wrap.ts`, `tests/cron.test.ts`):** 4 new Vitest tests covering TZ conversion, 15-min windows, Sunday weekly triggers, and cron dedupe.
+
+### Verification
+- `npm run typecheck` passed (DOM + Worker configs).
+- `npm run test` passed (`32 passed (32)` across 7 test files).
+- `npm run build` passed (`index.js` `86.09 kB` gz; lazy chunks: `TodayScreen` `2.65 kB`, `WrappedScreen` `2.88 kB`, `WeekScreen` `1.39 kB`, `useScrollScrub` `0.72 kB`).
+- Live `wrangler dev` smoke check passed:
+  - Morning brief created (`4` scenes), re-run without `force` returned `deduplicated: true`.
+  - Evening wrap created (`6` scenes), weekly plan created (`7` scenes).
+  - `GET /api/today` returned `hasBrief=true, hasEveningWrap=true`.
+  - D1 uniqueness verified: `cnt = 1` for each of `morning`, `evening`, `weekly`.
+
+### Open / Next
+- **Blocked on Gate 5 (Deploy URL + Push):** User confirms production domain (`cadence.<subdomain>.workers.dev` or custom domain) and production `APP_PIN` before **P8 — Notifications + PWA polish** deploys remotely and configures VAPID Web Push + Service Worker + `unslop` audit.

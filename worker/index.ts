@@ -10,6 +10,8 @@ import { mappingRoutes } from './routes/mappings';
 import { toolRoutes } from './routes/tools';
 import { gmailRoutes } from './routes/gmail';
 import { fileRoutes } from './routes/files';
+import { briefRoutes } from './routes/briefs';
+import { runScheduledCron } from './cron/scheduler';
 import { err, ok } from './lib/response';
 
 const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
@@ -34,6 +36,7 @@ app.route('/', mappingRoutes);
 app.route('/', toolRoutes);
 app.route('/', gmailRoutes);
 app.route('/', fileRoutes);
+app.route('/', briefRoutes);
 
 app.all('/api/*', (c) => err(c, 'Not found', 404));
 
@@ -50,8 +53,8 @@ app.get('*', (c) => {
 
 export default {
   fetch: app.fetch,
-  async scheduled(controller: ScheduledController, _env: Env, _ctx: ExecutionContext) {
-    // P2 stub — P7 replaces this with tz-aware morning/evening/weekly intelligence pipelines
-    console.log(`[cadence] cron tick at ${new Date(controller.scheduledTime).toISOString()}`);
+  async scheduled(controller: ScheduledController, env: Env, _ctx: ExecutionContext) {
+    const res = await runScheduledCron(env, new Date(controller.scheduledTime));
+    console.log('[cadence] cron completed:', JSON.stringify(res));
   },
 };

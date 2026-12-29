@@ -1,9 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from './lib/api';
 import { ChatScreen } from './screens/ChatScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TasksScreen } from './screens/TasksScreen';
 import { AccuracyScreen } from './screens/AccuracyScreen';
+
+const TodayScreen = lazy(() => import('./screens/TodayScreen'));
+const WeekScreen = lazy(() => import('./screens/WeekScreen'));
+const WrappedScreen = lazy(() => import('./screens/WrappedScreen'));
 
 type ScreenId = 'today' | 'chat' | 'tasks' | 'week' | 'wrapped' | 'accuracy' | 'settings';
 
@@ -321,61 +325,30 @@ export function App() {
         </div>
       )}
 
-      <main className="mx-auto max-w-3xl px-5 py-10">
-        {activeScreen === 'chat' ? (
-          <ChatScreen />
-        ) : activeScreen === 'tasks' ? (
-          <TasksScreen />
-        ) : activeScreen === 'accuracy' ? (
-          <AccuracyScreen />
-        ) : activeScreen === 'settings' ? (
-          <SettingsScreen />
-        ) : (
-          <>
-            <p className="text-xs uppercase tracking-[0.14em] text-[var(--color-ink-muted)]">
-              {current.label} · P3 shell
+      <main className="mx-auto max-w-4xl px-5 py-10">
+        <Suspense
+          fallback={
+            <p className="py-12 text-sm text-[var(--color-ink-muted)]" role="status">
+              Loading {current.label}…
             </p>
-            <h1
-              className="mt-3 text-4xl leading-[1.08] tracking-tight text-[var(--color-ink)]"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              {current.headline}
-            </h1>
-            <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-[var(--color-ink-muted)]">
-              {current.note}
-            </p>
-
-            <section
-              aria-label="Runtime status"
-              className="mt-10 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5"
-            >
-              <dl className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <dt className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
-                    Session
-                  </dt>
-                  <dd className="tabular-nums mt-1 text-sm text-[var(--color-ink)]">
-                    {auth.user.id} · active
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
-                    Storage
-                  </dt>
-                  <dd className="mt-1 text-sm text-[var(--color-ink)]">D1 · KV · R2 bound</dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
-                    Expires
-                  </dt>
-                  <dd className="tabular-nums mt-1 text-sm text-[var(--color-ink)]">
-                    {auth.expiresAt.slice(0, 10)}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-          </>
-        )}
+          }
+        >
+          {activeScreen === 'today' ? (
+            <TodayScreen onNavigate={(s) => setActiveScreen(s)} />
+          ) : activeScreen === 'week' ? (
+            <WeekScreen />
+          ) : activeScreen === 'wrapped' ? (
+            <WrappedScreen />
+          ) : activeScreen === 'chat' ? (
+            <ChatScreen />
+          ) : activeScreen === 'tasks' ? (
+            <TasksScreen />
+          ) : activeScreen === 'accuracy' ? (
+            <AccuracyScreen />
+          ) : (
+            <SettingsScreen />
+          )}
+        </Suspense>
       </main>
     </div>
   );

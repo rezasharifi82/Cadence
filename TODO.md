@@ -32,7 +32,7 @@ Rules: tick only when the phase's DoD is fully true. After each phase: commit (m
   IMAP client over `connect()` + `postal-mime`, `/api/gmail/sync`, agent `gmail_summary`; R2 upload + text extraction; webfetch tool. Gmail send = confirm-draft (SMTP or copy-fallback, per 9.5).
   *DoD:* agent answers "what's unread in my Gmail?" correctly; a `.md`/`.csv` upload is retrievable by the agent; a pasted URL is summarized.
 
-- [ ] **P7 — Cron intelligence: briefs, wraps, weekly**
+- [x] **P7 — Cron intelligence: briefs, wraps, weekly**
   `*/15` cron, tz-aware windows, dedupe, morning brief + evening wrap + weekly pipelines, brief JSON schema, content stored.
   *DoD:* forcing the pipeline produces real briefs/wraps from my actual calendar/tasks; reruns don't duplicate.
 
