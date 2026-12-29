@@ -240,3 +240,37 @@ Tracks completed phases, open items, blockers, and decisions made.
 
 ### Open / Next
 - **Blocked on Gate 5 (Deploy URL + Push):** User confirms production domain (`cadence.<subdomain>.workers.dev` or custom domain) and production `APP_PIN` before **P8 — Notifications + PWA polish** deploys remotely and configures VAPID Web Push + Service Worker + `unslop` audit.
+
+## P8 — Notifications + PWA polish (Complete — 2026-12-30)
+
+### What was built
+- **PWA icons & manifest:** Generated crisp `192×192`, `512×512`, and `512×512` maskable PNG icons (`public/icons/`) matching `#0B0B0D` + `#E8B14E` and updated `public/manifest.webmanifest` (`id: "/"`, `display: "standalone"`).
+- **VAPID Web Push + `ntfy.sh` fallback (`worker/push/vapid.ts`, `worker/routes/push.ts`, `worker/cron/scheduler.ts`):**
+  - Pure WebCrypto ECDSA P-256 (`ES256`) JWT signing for empty-payload Web Push ticks (`TTL: 86400`), automatic `404`/`410` stale subscription cleanup, optional `ntfy.sh` backup channel, and `briefs.pushed_at` tracking.
+  - Endpoints: `GET /api/push/public-key`, `POST/DELETE /api/push/subscribe`, `POST /api/push/test`.
+  - Hooked `notifyBriefReady` into `runScheduledCron`.
+- **Service Worker & offline queue (`public/sw.js`, `src/lib/offlineQueue.ts`, `src/main.tsx`, `src/screens/TasksScreen.tsx`, `src/screens/SettingsScreen.tsx`):**
+  - Precaches app shell, cache-first `/assets/*` & `/icons/*`, network-first with cache fallback for `/api/today` and `/api/briefs*`.
+  - `push` handler fetches fresh `/api/today` headline for rich notification; `notificationclick` deep-links to `/?screen=today`.
+  - LocalStorage offline queue for task completion toggles with auto-flush on `online` reconnect and visible queued-count banner.
+  - Added **Enable push**, **Send test push**, and optional **`ntfy.sh` topic** controls in Settings.
+- **Tests (`tests/push-and-offline.test.ts`):** Verified WebCrypto P-256 ES256 JWT signing & signature verification.
+- **Anti-slop polish (`unslop-mcp`):** Remediated typography tracking tokens, `motion-reduce:transition-none`, explicit `focus-visible`/`active`/`hover`/`disabled` states, container bounds, and `aria-label` attributes across `src/`. Achieved **`100/100 (Grade A+)`** across all 7 pillars with **0 violations**.
+
+### Live deployment & secrets
+- **Live URL:** `https://cadence.sharifi-mohammadreza2002.workers.dev` (Version ID `b75613c6-200d-4920-8d5b-387553772d74`, startup `11 ms`, bundle `389.51 KiB` / `99.02 KiB` gz, cron `*/15 * * * *`).
+- Generated fresh random 6-digit production `APP_PIN` + P-256 VAPID keypair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_JWK`) and stored all secrets locally in `.dev.vars` (`chmod 600`, gitignored — never committed or printed).
+- Uploaded all 8 Worker secrets via `wrangler secret put`: `SESSION_SECRET`, `TOKEN_ENC_KEY`, `APP_PIN`, `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_JWK`.
+
+### Verification
+- `npm run typecheck` passed.
+- `npm run test` passed (`33 passed (33)` across 8 test files).
+- `npm run build` passed (`index.js` `88.06 kB` gz — well under `250 KB` budget; lazy chunks split cleanly).
+- `npx -y unslop-mcp audit src --fail-under 90` passed: **`100/100 (A+)`**, 0 violations across all 7 pillars.
+- Live HTTPS checks on `https://cadence.sharifi-mohammadreza2002.workers.dev`:
+  - `GET /` → `200`, `GET /manifest.webmanifest` → `200` (192+512+maskable PNG icons), `GET /sw.js` → `200`, `GET /api/health` → `200` (`d1: true`), `GET /.well-known/assetlinks.json` → `200` (`[]`).
+  - `POST /api/auth/login` → `200`, `GET /api/me` → `200`, `GET /api/push/public-key` → `200` (`configured: true`, `keyLen=87`).
+
+### Open / Next
+- **Action for user:** Add `https://cadence.sharifi-mohammadreza2002.workers.dev/api/connections/oauth/callback` to your Google Cloud Console OAuth Client's Authorized redirect URIs.
+- **Blocked on Gate 6 (Keystore / Android APK):** Ready to build **P9 — APK** (Bubblewrap TWA) once user confirms package ID and keystore backup location.

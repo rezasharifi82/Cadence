@@ -160,7 +160,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
       className="mt-3 rounded-[var(--radius-lg)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs uppercase tracking-[0.12em] text-[var(--color-accent)]">
+        <p className="text-xs uppercase tracking-widest text-[var(--color-accent)]">
           Draft plan · editable
         </p>
         <p className="tabular-nums text-xs text-[var(--color-ink-muted)]">
@@ -172,7 +172,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
         <label htmlFor={`proposal-title-${threadId}`} className="sr-only">
           Plan title
         </label>
-        <input
+        <input aria-label="Input field"
           id={`proposal-title-${threadId}`}
           type="text"
           value={draft.title}
@@ -185,7 +185,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
 
       {draft.assumptions && draft.assumptions.length > 0 && (
         <div className="mt-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 py-2">
-          <p className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
+          <p className="text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">
             Assumptions
           </p>
           <ul className="mt-1 space-y-1 text-xs text-[var(--color-ink-muted)]">
@@ -206,7 +206,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
               <label className="sr-only" htmlFor={`subtask-title-${idx}`}>
                 Subtask {idx + 1} title
               </label>
-              <input
+              <input aria-label="Input field"
                 id={`subtask-title-${idx}`}
                 type="text"
                 value={sub.title}
@@ -219,7 +219,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
                   type="button"
                   onClick={() => removeSubtask(idx)}
                   aria-label={`Remove subtask ${idx + 1}`}
-                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)]"
+                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
                 >
                   Remove
                 </button>
@@ -229,7 +229,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <label className="text-xs text-[var(--color-ink-muted)]">
                 Minutes
-                <input
+                <input aria-label="Field value"
                   type="number"
                   min={5}
                   max={600}
@@ -243,7 +243,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
               </label>
               <label className="text-xs text-[var(--color-ink-muted)]">
                 Category
-                <input
+                <input aria-label="Field value"
                   type="text"
                   value={sub.category}
                   disabled={status === 'confirmed'}
@@ -253,13 +253,13 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
               </label>
               <label className="text-xs text-[var(--color-ink-muted)]">
                 Complexity (1–5)
-                <select
+                <select aria-label="Field value"
                   value={sub.complexity}
                   disabled={status === 'confirmed'}
                   onChange={(e) =>
                     updateSubtask(idx, { complexity: Number.parseInt(e.target.value, 10) || 3 })
                   }
-                  className="tabular-nums mt-1 min-h-[44px] w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-sm text-[var(--color-ink)]"
+                  className="tabular-nums mt-1 min-h-[44px] w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                 >
                   {[1, 2, 3, 4, 5].map((n) => (
                     <option key={n} value={n}>
@@ -272,7 +272,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
                 Due
                 <input
                   type="text"
-                  placeholder="Optional ISO"
+                  aria-label="Optional ISO" placeholder="Optional ISO"
                   value={sub.due ?? ''}
                   disabled={status === 'confirmed'}
                   onChange={(e) => updateSubtask(idx, { due: e.target.value || undefined })}
@@ -309,7 +309,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
 
       {draft.calendar_blocks.length > 0 && (
         <div className="mt-4">
-          <p className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
+          <p className="text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">
             Proposed calendar blocks
           </p>
           <ul className="mt-2 space-y-1">
@@ -340,7 +340,7 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
             <button
               type="button"
               onClick={addSubtask}
-              className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)]"
+              className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
             >
               Add subtask
             </button>
@@ -348,14 +348,14 @@ function ProposalCard({ threadId, initial, onConfirmed }: ProposalCardProps) {
               <button
                 type="button"
                 onClick={() => setStatus('cancelled')}
-                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 text-sm text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)]"
+                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 text-sm text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirm()}
-                className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90"
+                className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
               >
                 Confirm plan
               </button>
@@ -541,7 +541,7 @@ export function ChatScreen() {
           <button
             type="button"
             onClick={handleNewThread}
-            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] px-3 text-sm text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)]"
+            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] px-3 text-sm text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
           >
             New thread
           </button>
@@ -551,11 +551,11 @@ export function ChatScreen() {
             </label>
           )}
           {threads.length > 0 && (
-            <select
+            <select aria-label="thread select"
               id="thread-select"
               value={threadId ?? ''}
               onChange={(e) => void loadMessages(e.target.value || null)}
-              className="tap-target max-w-[220px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 text-sm text-[var(--color-ink-muted)]"
+              className="tap-target max-w-[220px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 text-sm text-[var(--color-ink-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
             >
               <option value="">Current draft</option>
               {threads.map((t) => (
@@ -586,7 +586,7 @@ export function ChatScreen() {
       ) : messages.length === 0 ? (
         <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-6">
           <h1
-            className="text-3xl leading-tight text-[var(--color-ink)]"
+            className="text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             What are we planning?
@@ -605,7 +605,7 @@ export function ChatScreen() {
                 key={prompt}
                 type="button"
                 onClick={() => void sendMessage(prompt)}
-                className="min-h-[40px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)]"
+                className="min-h-[40px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
               >
                 {prompt}
               </button>
@@ -630,7 +630,7 @@ export function ChatScreen() {
               <div key={msg.id} className="space-y-2">
                 <div className="max-w-[92%] rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)]">
-                    <span className="uppercase tracking-[0.08em]">
+                    <span className="uppercase tracking-wider">
                       Cadence · {turn.kind}
                       {turn.kind === 'question' && turn.question ? ` · ${turn.question.topic}` : ''}
                     </span>
@@ -655,7 +655,7 @@ export function ChatScreen() {
                               type="button"
                               disabled={Boolean(streamStatus)}
                               onClick={() => void sendMessage(chip)}
-                              className="min-h-[38px] cursor-pointer rounded-[var(--radius-full)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] disabled:opacity-50"
+                              className="min-h-[38px] cursor-pointer rounded-[var(--radius-full)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80"
                             >
                               {chip}
                             </button>
@@ -711,7 +711,7 @@ export function ChatScreen() {
             <button
               type="button"
               onClick={() => void sendMessage(queuedText)}
-              className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] hover:border-[var(--color-accent)]"
+              className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] hover:border-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
             >
               Retry queued
             </button>
@@ -723,19 +723,19 @@ export function ChatScreen() {
         <label htmlFor="chat-input" className="sr-only">
           Message Cadence
         </label>
-        <input
+        <input aria-label="Reply or describe what you need to plan…"
           id="chat-input"
           type="text"
           value={input}
           disabled={Boolean(streamStatus)}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Reply or describe what you need to plan…"
-          className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] px-4 text-sm text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] focus:border-[var(--color-accent)] disabled:opacity-60"
+          className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] px-4 text-sm text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] focus:border-[var(--color-accent)] disabled:opacity-60 motion-reduce:transition-none"
         />
         <button
           type="submit"
           disabled={Boolean(streamStatus) || input.trim().length === 0}
-          className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80"
         >
           Send
         </button>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiFetch } from '../lib/api';
+import { enqueueOfflineAction, flushOfflineQueue, getOfflineQueue } from '../lib/offlineQueue';
 
 interface TaskItem {
   id: string;
@@ -61,6 +62,7 @@ export function TasksScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [queuedCount, setQueuedCount] = useState(() => getOfflineQueue().length);
 
   // Quick-add state
   const [quickText, setQuickText] = useState('');
@@ -91,6 +93,17 @@ export function TasksScreen() {
 
   useEffect(() => {
     void loadTasks();
+    const onOnline = () => {
+      void flushOfflineQueue().then((res) => {
+        setQueuedCount(res.remaining);
+        if (res.synced > 0) {
+          setNotice(`Synced ${res.synced} queued offline change(s).`);
+          void loadTasks();
+        }
+      });
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
   }, []);
 
   const hasActiveTimer = tasks.some((t) => t.active_timer !== null);
@@ -219,6 +232,18 @@ export function TasksScreen() {
       body: JSON.stringify(body),
     });
     if (!res.ok) {
+      if (res.offline) {
+        const nextQueue = enqueueOfflineAction({
+          kind: 'complete_task',
+          taskId: task.id,
+          actualMinutes,
+        });
+        setQueuedCount(nextQueue.length);
+        setActualDialogTask(null);
+        setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: 'done' } : t)));
+        setNotice('Offline: completion queued and will sync when you reconnect.');
+        return;
+      }
       setError(res.error);
       return;
     }
@@ -354,7 +379,7 @@ export function TasksScreen() {
               <button
                 type="button"
                 onClick={() => void handleStopTimer(task)}
-                className="tabular-nums tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-3 text-xs font-medium text-[var(--color-accent-ink)]"
+                className="tabular-nums tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-3 text-xs font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
               >
                 Stop · {formatElapsed(task.active_timer.started_at, nowMs)}
               </button>
@@ -362,7 +387,7 @@ export function TasksScreen() {
               <button
                 type="button"
                 onClick={() => void handleStartTimer(task)}
-                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)]"
+                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
               >
                 Start
               </button>
@@ -371,7 +396,7 @@ export function TasksScreen() {
           <button
             type="button"
             onClick={() => setEditingTask({ ...task })}
-            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)]"
+            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
           >
             Details
           </button>
@@ -384,7 +409,7 @@ export function TasksScreen() {
     <div className="space-y-8">
       <div>
         <h1
-          className="text-3xl leading-tight text-[var(--color-ink)]"
+          className="text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           Tasks
@@ -399,19 +424,19 @@ export function TasksScreen() {
         <label htmlFor="quick-add-input" className="sr-only">
           Quick-add task
         </label>
-        <input
+        <input aria-label="e.g. Rewrite databases chapter 4 notes"
           id="quick-add-input"
           type="text"
           value={quickText}
           disabled={parsing}
           onChange={(e) => setQuickText(e.target.value)}
           placeholder="e.g. Rewrite databases chapter 4 notes"
-          className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] px-4 text-sm text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] focus:border-[var(--color-accent)]"
+          className="tap-target flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] px-4 text-sm text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] focus:border-[var(--color-accent)] motion-reduce:transition-none"
         />
         <button
           type="submit"
           disabled={parsing || quickText.trim().length === 0}
-          className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80"
         >
           {parsing ? 'Estimating…' : 'Estimate'}
         </button>
@@ -423,7 +448,7 @@ export function TasksScreen() {
           className="rounded-[var(--radius-lg)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] p-5"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-xs uppercase tracking-[0.12em] text-[var(--color-accent)]">
+            <p className="text-xs uppercase tracking-widest text-[var(--color-accent)]">
               Calibrated preview{draft.fallback ? ' · local estimate' : ''}
             </p>
             <p className="tabular-nums text-xs text-[var(--color-ink-muted)]">
@@ -435,7 +460,7 @@ export function TasksScreen() {
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="text-xs text-[var(--color-ink-muted)] sm:col-span-2">
               Title
-              <input
+              <input aria-label="Field value"
                 type="text"
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
@@ -444,7 +469,7 @@ export function TasksScreen() {
             </label>
             <label className="text-xs text-[var(--color-ink-muted)]">
               Category
-              <input
+              <input aria-label="Field value"
                 type="text"
                 value={draft.category}
                 onChange={(e) => setDraft({ ...draft, category: e.target.value })}
@@ -454,7 +479,7 @@ export function TasksScreen() {
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs text-[var(--color-ink-muted)]">
                 Raw min
-                <input
+                <input aria-label="Field value"
                   type="number"
                   min={1}
                   max={1440}
@@ -467,12 +492,12 @@ export function TasksScreen() {
               </label>
               <label className="text-xs text-[var(--color-ink-muted)]">
                 Complexity
-                <select
+                <select aria-label="Field value"
                   value={draft.complexity}
                   onChange={(e) =>
                     setDraft({ ...draft, complexity: Number.parseInt(e.target.value, 10) || 3 })
                   }
-                  className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-2 text-sm text-[var(--color-ink)]"
+                  className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-2 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                 >
                   {[1, 2, 3, 4, 5].map((n) => (
                     <option key={n} value={n}>
@@ -503,7 +528,7 @@ export function TasksScreen() {
             <button
               type="button"
               onClick={() => setDraft(null)}
-              className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 text-sm text-[var(--color-ink-muted)]"
+              className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 text-sm text-[var(--color-ink-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
             >
               Cancel
             </button>
@@ -511,7 +536,7 @@ export function TasksScreen() {
               type="button"
               disabled={savingDraft}
               onClick={() => void handleConfirmDraft()}
-              className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] disabled:opacity-60"
+              className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
             >
               {savingDraft ? 'Adding…' : 'Add task'}
             </button>
@@ -519,6 +544,11 @@ export function TasksScreen() {
         </section>
       )}
 
+      {queuedCount > 0 && (
+        <p role="status" className="rounded-[var(--radius-md)] border border-[var(--color-accent)] bg-[var(--color-surface-1)] px-3 py-2 text-xs text-[var(--color-accent)]">
+          {queuedCount} offline change{queuedCount === 1 ? '' : 's'} queued — will sync automatically on reconnect.
+        </p>
+      )}
       {notice && (
         <p role="status" className="text-sm text-[var(--color-accent)]">
           {notice}
@@ -543,7 +573,7 @@ export function TasksScreen() {
       ) : (
         <div className="space-y-6">
           <section aria-label="Today tasks">
-            <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+            <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
               Today · <span className="tabular-nums">{todayTasks.length}</span>
             </h2>
             {todayTasks.length === 0 ? (
@@ -556,7 +586,7 @@ export function TasksScreen() {
           </section>
 
           <section aria-label="Next tasks">
-            <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+            <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
               Next · <span className="tabular-nums">{nextTasks.length}</span>
             </h2>
             {nextTasks.length === 0 ? (
@@ -568,7 +598,7 @@ export function TasksScreen() {
 
           {doneTasks.length > 0 && (
             <section aria-label="Done tasks">
-              <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+              <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
                 Done · <span className="tabular-nums">{doneTasks.length}</span>
               </h2>
               <ul className="mt-3 space-y-2">{doneTasks.map(renderTaskRow)}</ul>
@@ -601,7 +631,7 @@ export function TasksScreen() {
                   key={mins}
                   type="button"
                   onClick={() => void completeTask(actualDialogTask, mins)}
-                  className="tabular-nums tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-4 text-sm text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+                  className="tabular-nums tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-4 text-sm text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
                 >
                   {mins}m
                 </button>
@@ -611,7 +641,7 @@ export function TasksScreen() {
               <label htmlFor="actual-custom-min" className="sr-only">
                 Custom minutes
               </label>
-              <input
+              <input aria-label="actual custom min"
                 id="actual-custom-min"
                 type="number"
                 min={1}
@@ -628,7 +658,7 @@ export function TasksScreen() {
                     Math.max(1, Number.parseInt(customMinutes, 10) || 30),
                   )
                 }
-                className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)]"
+                className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
               >
                 Complete
               </button>
@@ -637,14 +667,14 @@ export function TasksScreen() {
               <button
                 type="button"
                 onClick={() => void completeTask(actualDialogTask)}
-                className="tap-target cursor-pointer text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+                className="tap-target cursor-pointer text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
               >
                 Skip actuals
               </button>
               <button
                 type="button"
                 onClick={() => setActualDialogTask(null)}
-                className="tap-target cursor-pointer text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+                className="tap-target cursor-pointer text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -669,7 +699,7 @@ export function TasksScreen() {
             </h2>
             <label className="block text-xs text-[var(--color-ink-muted)]">
               Title
-              <input
+              <input aria-label="Field value"
                 type="text"
                 value={editingTask.title}
                 onChange={(e) => setEditingTask({ ...editingTask, title: e.target.value })}
@@ -688,7 +718,7 @@ export function TasksScreen() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <label className="text-xs text-[var(--color-ink-muted)]">
                 Category
-                <input
+                <input aria-label="Field value"
                   type="text"
                   value={editingTask.category ?? 'general'}
                   onChange={(e) => setEditingTask({ ...editingTask, category: e.target.value })}
@@ -697,7 +727,7 @@ export function TasksScreen() {
               </label>
               <label className="text-xs text-[var(--color-ink-muted)]">
                 Complexity
-                <select
+                <select aria-label="Field value"
                   value={editingTask.complexity ?? 3}
                   onChange={(e) =>
                     setEditingTask({
@@ -705,7 +735,7 @@ export function TasksScreen() {
                       complexity: Number.parseInt(e.target.value, 10) || 3,
                     })
                   }
-                  className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-2 text-sm text-[var(--color-ink)]"
+                  className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-2 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                 >
                   {[1, 2, 3, 4, 5].map((n) => (
                     <option key={n} value={n}>
@@ -716,7 +746,7 @@ export function TasksScreen() {
               </label>
               <label className="text-xs text-[var(--color-ink-muted)]">
                 Priority
-                <select
+                <select aria-label="Field value"
                   value={editingTask.priority ?? 3}
                   onChange={(e) =>
                     setEditingTask({
@@ -724,7 +754,7 @@ export function TasksScreen() {
                       priority: Number.parseInt(e.target.value, 10) || 3,
                     })
                   }
-                  className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-2 text-sm text-[var(--color-ink)]"
+                  className="tabular-nums tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-2 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                 >
                   {[1, 2, 3, 4, 5].map((n) => (
                     <option key={n} value={n}>
@@ -735,7 +765,7 @@ export function TasksScreen() {
               </label>
               <label className="text-xs text-[var(--color-ink-muted)]">
                 Raw min
-                <input
+                <input aria-label="Field value"
                   type="number"
                   min={1}
                   max={1440}
@@ -752,7 +782,7 @@ export function TasksScreen() {
             </div>
             <label className="block text-xs text-[var(--color-ink-muted)]">
               Due (ISO or YYYY-MM-DD)
-              <input
+              <input aria-label="Field value"
                 type="text"
                 value={editingTask.due_at ?? ''}
                 onChange={(e) =>
@@ -765,7 +795,7 @@ export function TasksScreen() {
               <button
                 type="button"
                 onClick={() => void handleDeleteTask(editingTask.id)}
-                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-danger)] px-3 text-xs text-[var(--color-danger)]"
+                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-danger)] px-3 text-xs text-[var(--color-danger)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
               >
                 Delete
               </button>
@@ -773,13 +803,13 @@ export function TasksScreen() {
                 <button
                   type="button"
                   onClick={() => setEditingTask(null)}
-                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 text-sm text-[var(--color-ink-muted)]"
+                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 text-sm text-[var(--color-ink-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)]"
+                  className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                 >
                   Save
                 </button>

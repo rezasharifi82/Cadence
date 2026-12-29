@@ -109,6 +109,10 @@ export function SettingsScreen() {
   const [quotaBytes, setQuotaBytes] = useState(10 * 1024 * 1024 * 1024);
   const [uploadingFile, setUploadingFile] = useState(false);
 
+  // Push notifications state
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushInfo, setPushInfo] = useState<string | null>(null);
+
   // Mappings wizard state
   const [mapConnId, setMapConnId] = useState('');
   const [discovered, setDiscovered] = useState<DiscoveredResources | null>(null);
@@ -421,6 +425,79 @@ export function SettingsScreen() {
     }
   }
 
+  function urlBase64ToUint8Array(base64String: string): Uint8Array {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = window.atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  async function handleEnablePush() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setError('Push notifications are not supported in this browser.');
+      return;
+    }
+    setPushBusy(true);
+    setError(null);
+    setPushInfo(null);
+    try {
+      const keyRes = await apiFetch<{ configured: boolean; publicKey: string | null }>(
+        '/api/push/public-key',
+      );
+      if (!keyRes.ok || !keyRes.data.configured || !keyRes.data.publicKey) {
+        setError('VAPID push keys are not configured on the Worker.');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        setError('Notification permission denied.');
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(keyRes.data.publicKey) as BufferSource,
+      });
+      const subJson = sub.toJSON();
+      const saveRes = await apiFetch('/api/push/subscribe', {
+        method: 'POST',
+        body: JSON.stringify(subJson),
+      });
+      if (!saveRes.ok) {
+        setError(saveRes.error);
+        return;
+      }
+      setPushInfo('Push notifications enabled on this device.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to enable push.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleTestPush() {
+    setPushBusy(true);
+    setError(null);
+    setPushInfo(null);
+    const res = await apiFetch<{ sent: number; removed: number; failed: number; ntfySent: boolean }>(
+      '/api/push/test',
+      { method: 'POST' },
+    );
+    setPushBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setPushInfo(
+      `Test sent: ${res.data.sent} Web Push, ${res.data.ntfySent ? 'ntfy delivered' : 'ntfy skipped'}` +
+        (res.data.removed ? `, ${res.data.removed} stale removed` : '') +
+        (res.data.failed ? `, ${res.data.failed} failed` : '') +
+        '.',
+    );
+  }
+
   async function handleDiscover() {
     if (!mapConnId) return;
     setDiscoverBusy(true);
@@ -539,7 +616,7 @@ export function SettingsScreen() {
         <button
           type="button"
           onClick={() => void loadAll()}
-          className="tap-target mt-4 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)]"
+          className="tap-target mt-4 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
         >
           Retry
         </button>
@@ -554,7 +631,7 @@ export function SettingsScreen() {
     <div className="space-y-8">
       <div>
         <h1
-          className="text-3xl leading-tight text-[var(--color-ink)]"
+          className="text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           Settings
@@ -578,7 +655,7 @@ export function SettingsScreen() {
 
       {/* Connections */}
       <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-        <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+        <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
           Connections
         </h2>
 
@@ -617,7 +694,7 @@ export function SettingsScreen() {
                       type="button"
                       disabled={connBusy}
                       onClick={() => void startGoogleOAuth(conn.id)}
-                      className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-3 text-xs text-[var(--color-accent)]"
+                      className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-3 text-xs text-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                     >
                       {conn.has_credentials ? 'Reconnect' : 'Connect'}
                     </button>
@@ -627,7 +704,7 @@ export function SettingsScreen() {
                       type="button"
                       disabled={syncingGmailId === conn.id}
                       onClick={() => void handleSyncGmail(conn.id)}
-                      className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-3 text-xs text-[var(--color-accent)] disabled:opacity-50"
+                      className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-3 text-xs text-[var(--color-accent)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
                     >
                       {syncingGmailId === conn.id ? 'Syncing…' : 'Sync unread'}
                     </button>
@@ -635,14 +712,14 @@ export function SettingsScreen() {
                   <button
                     type="button"
                     onClick={() => void handleTestConnection(conn)}
-                    className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)]"
+                    className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                   >
                     Test
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDeleteConnection(conn.id)}
-                    className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-danger)]"
+                    className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-danger)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                   >
                     Remove
                   </button>
@@ -656,7 +733,7 @@ export function SettingsScreen() {
           <label htmlFor="new-google-label" className="sr-only">
             Label for new Google account
           </label>
-          <input
+          <input aria-label="Label (e.g. University Google)"
             id="new-google-label"
             type="text"
             value={newGoogleLabel}
@@ -667,7 +744,7 @@ export function SettingsScreen() {
           <button
             type="submit"
             disabled={connBusy}
-            className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] disabled:opacity-60"
+            className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
           >
             Add Google account
           </button>
@@ -706,7 +783,7 @@ export function SettingsScreen() {
           <button
             type="submit"
             disabled={connBusy}
-            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-4 text-xs text-[var(--color-accent)] disabled:opacity-60"
+            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-4 text-xs text-[var(--color-accent)] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
           >
             Save Gmail connection
           </button>
@@ -733,7 +810,7 @@ export function SettingsScreen() {
 
       {gmailConnections.length > 0 && (
         <section className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-          <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+          <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
             Compose email (confirm-only)
           </h2>
           <form onSubmit={handleSendEmail} className="space-y-2">
@@ -742,7 +819,7 @@ export function SettingsScreen() {
                 aria-label="Send from Gmail account"
                 value={draftConnId}
                 onChange={(e) => setDraftConnId(e.target.value)}
-                className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)]"
+                className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
               >
                 {gmailConnections.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -778,7 +855,7 @@ export function SettingsScreen() {
             <button
               type="submit"
               disabled={sendingMail}
-              className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)] disabled:opacity-60"
+              className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
             >
               {sendingMail ? 'Sending…' : 'Confirm & Send'}
             </button>
@@ -800,7 +877,7 @@ export function SettingsScreen() {
                   );
                   setStatus('Draft copied to clipboard.');
                 }}
-                className="min-h-[36px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)]"
+                className="min-h-[36px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
               >
                 Copy draft
               </button>
@@ -812,7 +889,7 @@ export function SettingsScreen() {
       {/* Files (R2) */}
       <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+          <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
             Files (R2)
           </h2>
           <p className="tabular-nums text-xs text-[var(--color-ink-muted)]">
@@ -827,7 +904,7 @@ export function SettingsScreen() {
           >
             {uploadingFile ? 'Uploading…' : 'Upload .md, .csv, .txt, or .json'}
           </label>
-          <input
+          <input aria-label="r2 file upload"
             id="r2-file-upload"
             type="file"
             accept=".md,.csv,.txt,.json,.tsv,.log,.html"
@@ -861,7 +938,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   onClick={() => void handleDeleteFile(f.id)}
-                  className="min-h-[36px] cursor-pointer px-2 text-[var(--color-danger)]"
+                  className="min-h-[36px] cursor-pointer px-2 text-[var(--color-danger)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                 >
                   Remove
                 </button>
@@ -873,7 +950,7 @@ export function SettingsScreen() {
 
       {/* Mappings wizard */}
       <section className="space-y-5 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-        <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+        <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
           Mappings wizard
         </h2>
 
@@ -894,7 +971,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   onClick={() => void handleDeleteMapping(m.id)}
-                  className="min-h-[36px] cursor-pointer px-2 text-[var(--color-danger)]"
+                  className="min-h-[36px] cursor-pointer px-2 text-[var(--color-danger)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                 >
                   Remove
                 </button>
@@ -913,7 +990,7 @@ export function SettingsScreen() {
               <label className="sr-only" htmlFor="map-conn-select">
                 Google connection
               </label>
-              <select
+              <select aria-label="Purpose (tasks, study)"
                 id="map-conn-select"
                 value={mapConnId}
                 onChange={(e) => {
@@ -921,7 +998,7 @@ export function SettingsScreen() {
                   setDiscovered(null);
                   setSheetPreview(null);
                 }}
-                className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+                className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
               >
                 <option value="">Choose account…</option>
                 {googleConnections.map((c) => (
@@ -934,7 +1011,7 @@ export function SettingsScreen() {
                 type="button"
                 disabled={!mapConnId || discoverBusy}
                 onClick={() => void handleDiscover()}
-                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] disabled:opacity-50"
+                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
               >
                 {discoverBusy ? 'Loading…' : 'Load lists & calendars'}
               </button>
@@ -955,7 +1032,7 @@ export function SettingsScreen() {
                           : discovered.calendars[0]?.id ?? '',
                       );
                     }}
-                    className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-xs text-[var(--color-ink)]"
+                    className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-xs text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                   >
                     <option value="tasklist">Task list</option>
                     <option value="calendar">Calendar</option>
@@ -964,7 +1041,7 @@ export function SettingsScreen() {
                     aria-label="External resource"
                     value={selectedExtId}
                     onChange={(e) => setSelectedExtId(e.target.value)}
-                    className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-xs text-[var(--color-ink)]"
+                    className="tap-target rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-xs text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                   >
                     {(selectedKind === 'tasklist'
                       ? discovered.taskLists.map((t) => ({ id: t.id, name: t.title }))
@@ -986,7 +1063,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="flex items-center justify-between">
                   <label className="flex items-center gap-2 text-xs text-[var(--color-ink-muted)]">
-                    <input
+                    <input aria-label="Toggle default destination"
                       type="checkbox"
                       checked={selectedDefault}
                       onChange={(e) => setSelectedDefault(e.target.checked)}
@@ -996,7 +1073,7 @@ export function SettingsScreen() {
                   <button
                     type="button"
                     onClick={() => void handleSaveListOrCalMapping()}
-                    className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)]"
+                    className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                   >
                     Save mapping
                   </button>
@@ -1019,7 +1096,7 @@ export function SettingsScreen() {
                   type="button"
                   disabled={!mapConnId || !sheetUrl.trim()}
                   onClick={() => void handlePreviewSheet()}
-                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] disabled:opacity-50"
+                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
                 >
                   Preview
                 </button>
@@ -1036,7 +1113,7 @@ export function SettingsScreen() {
                         setSheetTab(e.target.value);
                         void handlePreviewSheet(e.target.value);
                       }}
-                      className="min-h-[36px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-[var(--color-ink)]"
+                      className="min-h-[36px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                     >
                       {sheetPreview.tabs.map((tab) => (
                         <option key={tab} value={tab}>
@@ -1076,7 +1153,7 @@ export function SettingsScreen() {
                     {(['title', 'due', 'status', 'category', 'notes'] as const).map((field) => (
                       <label key={field} className="text-xs capitalize text-[var(--color-ink-muted)]">
                         {field}
-                        <input
+                        <input aria-label="Field value"
                           type="text"
                           maxLength={3}
                           value={sheetCols[field]}
@@ -1092,7 +1169,7 @@ export function SettingsScreen() {
                   <button
                     type="button"
                     onClick={() => void handleSaveSheetMapping()}
-                    className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)]"
+                    className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                   >
                     Save sheet mapping
                   </button>
@@ -1106,7 +1183,7 @@ export function SettingsScreen() {
       {/* Gemini & Schedule form */}
       <form onSubmit={handleSave} className="space-y-6">
         <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-          <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+          <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
             Gemini models & budget
           </h2>
 
@@ -1116,7 +1193,7 @@ export function SettingsScreen() {
                 Primary model (chat, briefs, wraps)
               </label>
               <div className="mt-1 flex gap-2">
-                <input
+                <input aria-label="model primary"
                   id="model-primary"
                   type="text"
                   value={settings.model_primary}
@@ -1127,7 +1204,7 @@ export function SettingsScreen() {
                   type="button"
                   disabled={testing !== null}
                   onClick={() => void handleTestModel('primary')}
-                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50"
+                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80"
                 >
                   {testing === 'primary' ? 'Testing…' : 'Test'}
                 </button>
@@ -1139,7 +1216,7 @@ export function SettingsScreen() {
                 Lite model (fallback & background jobs)
               </label>
               <div className="mt-1 flex gap-2">
-                <input
+                <input aria-label="model lite"
                   id="model-lite"
                   type="text"
                   value={settings.model_lite}
@@ -1150,7 +1227,7 @@ export function SettingsScreen() {
                   type="button"
                   disabled={testing !== null}
                   onClick={() => void handleTestModel('lite')}
-                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50"
+                  className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80"
                 >
                   {testing === 'lite' ? 'Testing…' : 'Test'}
                 </button>
@@ -1162,7 +1239,7 @@ export function SettingsScreen() {
             <label htmlFor="budget-rpd" className="block text-xs text-[var(--color-ink-muted)]">
               Daily AI budget (RPD)
             </label>
-            <input
+            <input aria-label="budget rpd"
               id="budget-rpd"
               type="number"
               min={1}
@@ -1181,13 +1258,13 @@ export function SettingsScreen() {
         </section>
 
         <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-          <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
-            Schedule
+          <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
+            Schedule & notifications
           </h2>
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="text-xs text-[var(--color-ink-muted)]">
               Timezone
-              <input
+              <input aria-label="Field value"
                 type="text"
                 value={settings.tz}
                 onChange={(e) => setSettings({ ...settings, tz: e.target.value })}
@@ -1196,7 +1273,7 @@ export function SettingsScreen() {
             </label>
             <label className="text-xs text-[var(--color-ink-muted)]">
               Morning brief time
-              <input
+              <input aria-label="Field value"
                 type="time"
                 value={settings.brief_time}
                 onChange={(e) => setSettings({ ...settings, brief_time: e.target.value })}
@@ -1205,7 +1282,7 @@ export function SettingsScreen() {
             </label>
             <label className="text-xs text-[var(--color-ink-muted)]">
               Evening wrap time
-              <input
+              <input aria-label="Field value"
                 type="time"
                 value={settings.wrap_time}
                 onChange={(e) => setSettings({ ...settings, wrap_time: e.target.value })}
@@ -1213,12 +1290,47 @@ export function SettingsScreen() {
               />
             </label>
           </div>
+          <div className="grid gap-3 border-t border-[var(--color-border)] pt-4 sm:grid-cols-2">
+            <label className="text-xs text-[var(--color-ink-muted)]">
+              Optional ntfy.sh topic (backup push)
+              <input aria-label="Field value"
+                type="text"
+                value={settings.ntfy_topic}
+                onChange={(e) => setSettings({ ...settings, ntfy_topic: e.target.value })}
+                placeholder="e.g. cadence-your-secret-topic"
+                className="tap-target mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)]"
+              />
+            </label>
+            <div className="flex flex-wrap items-end gap-2">
+              <button
+                type="button"
+                disabled={pushBusy}
+                onClick={() => void handleEnablePush()}
+                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-4 text-xs text-[var(--color-accent)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
+              >
+                Enable push
+              </button>
+              <button
+                type="button"
+                disabled={pushBusy}
+                onClick={() => void handleTestPush()}
+                className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-4 text-xs text-[var(--color-ink)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
+              >
+                Send test push
+              </button>
+            </div>
+          </div>
+          {pushInfo && (
+            <p role="status" className="text-xs text-[var(--color-accent)]">
+              {pushInfo}
+            </p>
+          )}
         </section>
 
         <button
           type="submit"
           disabled={saving}
-          className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:opacity-60"
+          className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:opacity-60 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80"
         >
           {saving ? 'Saving…' : 'Save settings'}
         </button>

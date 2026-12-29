@@ -110,7 +110,7 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
         <button
           type="button"
           onClick={() => void loadToday()}
-          className="tap-target mt-4 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)]"
+          className="tap-target mt-4 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
         >
           Retry
         </button>
@@ -149,7 +149,7 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
     <div className="space-y-8">
       {/* Top action strip */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="tabular-nums text-xs uppercase tracking-[0.14em] text-[var(--color-ink-muted)]">
+        <p className="tabular-nums text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
           {String(hero.label ?? data.date)} · {data.tz}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -157,14 +157,14 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
             type="button"
             disabled={generating}
             onClick={() => void handleGenerate(Boolean(data.brief))}
-            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50"
+            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] px-3 text-xs text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-accent)] disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80"
           >
             {generating ? 'Generating…' : data.brief ? 'Refresh brief' : 'Generate morning brief'}
           </button>
           <button
             type="button"
             onClick={() => onNavigate('wrapped')}
-            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink-muted)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)]"
+            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink-muted)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
           >
             {data.hasEveningWrap ? 'Open Wrapped' : 'Preview Wrapped'}
           </button>
@@ -186,9 +186,9 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
       {reduced ? (
         <div className="space-y-6">
           <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-8">
-            <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-accent)]">Act I</p>
+            <p className="text-xs uppercase tracking-widest text-[var(--color-accent)]">Act I</p>
             <h1
-              className="mt-3 text-4xl leading-[1.06] text-[var(--color-ink)] sm:text-5xl"
+              className="mt-3 text-4xl leading-[1.06] text-[var(--color-ink)] sm:text-5xl tracking-tight"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {String(hero.headline)}
@@ -196,7 +196,7 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
           </section>
 
           <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-6">
-            <h2 className="text-xs uppercase tracking-[0.14em] text-[var(--color-ink-muted)]">
+            <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
               The day in order
             </h2>
             {timelineBlocks.length === 0 ? (
@@ -222,11 +222,11 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
           </section>
 
           <section className="rounded-[var(--radius-lg)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] p-6">
-            <p className="text-xs uppercase tracking-[0.14em] text-[var(--color-accent)]">
+            <p className="text-xs uppercase tracking-widest text-[var(--color-accent)]">
               First move
             </p>
             <h2
-              className="mt-2 text-3xl text-[var(--color-ink)]"
+              className="mt-2 text-3xl text-[var(--color-ink)] tracking-tight"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {firstMove ? String(firstMove.title) : 'No open tasks queued.'}
@@ -235,7 +235,7 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
               <button
                 type="button"
                 onClick={() => void handleStartTask(String(firstMove.task_id), String(firstMove.title))}
-                className="tap-target mt-4 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)]"
+                className="tap-target mt-4 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
               >
                 Start ({String(firstMove.est_cal_min ?? 30)} min)
               </button>
@@ -243,7 +243,7 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
           </section>
 
           <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-6">
-            <h2 className="text-xs uppercase tracking-[0.14em] text-[var(--color-ink-muted)]">
+            <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
               Watch-outs
             </h2>
             <ul className="mt-3 space-y-2 text-sm text-[var(--color-ink)]">
@@ -274,7 +274,7 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
                 transform: `translate3d(0, ${s1.y}px, 0)`,
               }}
             >
-              <p className="text-xs uppercase tracking-[0.18em] text-[var(--color-accent)]">
+              <p className="text-xs uppercase tracking-widest text-[var(--color-accent)]">
                 {String(hero.act ?? 'ACT I')}
               </p>
               <h1
@@ -283,7 +283,7 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
               >
                 {String(hero.headline)}
               </h1>
-              <p className="mt-6 text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+              <p className="mt-6 text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
                 Scroll to scrub today
               </p>
             </div>
@@ -296,11 +296,11 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
                 transform: `translate3d(0, ${s2.y}px, 0)`,
               }}
             >
-              <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-ink-muted)]">
+              <p className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
                 Scene II · Timeline
               </p>
               <h2
-                className="mt-2 text-3xl text-[var(--color-ink)] sm:text-4xl"
+                className="mt-2 text-3xl text-[var(--color-ink)] sm:text-4xl tracking-tight"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 The day in order
@@ -336,11 +336,11 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
                 pointerEvents: s3.opacity > 0.4 ? 'auto' : 'none',
               }}
             >
-              <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-accent)]">
+              <p className="text-xs uppercase tracking-widest text-[var(--color-accent)]">
                 Scene III · First move
               </p>
               <h2
-                className="mt-2 max-w-[22ch] text-3xl leading-tight text-[var(--color-ink)] sm:text-5xl"
+                className="mt-2 max-w-[22ch] text-3xl leading-tight text-[var(--color-ink)] sm:text-5xl tracking-tight"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 {firstMove ? String(firstMove.title) : 'No open tasks queued.'}
@@ -358,7 +358,7 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
                     onClick={() =>
                       void handleStartTask(String(firstMove.task_id), String(firstMove.title))
                     }
-                    className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-6 text-sm font-medium text-[var(--color-accent-ink)]"
+                    className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-6 text-sm font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                   >
                     Start timer
                   </button>
@@ -375,11 +375,11 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
                 pointerEvents: s4.opacity > 0.4 ? 'auto' : 'none',
               }}
             >
-              <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-ink-muted)]">
+              <p className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
                 Scene IV · Watch-outs
               </p>
               <h2
-                className="mt-2 text-3xl text-[var(--color-ink)] sm:text-4xl"
+                className="mt-2 text-3xl text-[var(--color-ink)] sm:text-4xl tracking-tight"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 What could slip
@@ -401,21 +401,21 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
       {/* Compact task list below the film */}
       <section aria-label="Open tasks" className="space-y-4 border-t border-[var(--color-border)] pt-8">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs uppercase tracking-[0.14em] text-[var(--color-ink-muted)]">
+          <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
             Up next · <span className="tabular-nums">{data.tasks.length}</span>
           </h2>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => onNavigate('chat')}
-              className="min-h-[36px] cursor-pointer text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+              className="min-h-[36px] cursor-pointer text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
             >
               Plan in Chat
             </button>
             <button
               type="button"
               onClick={() => onNavigate('tasks')}
-              className="min-h-[36px] cursor-pointer text-xs text-[var(--color-accent)]"
+              className="min-h-[36px] cursor-pointer text-xs text-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
             >
               All tasks
             </button>

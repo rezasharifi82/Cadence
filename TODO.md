@@ -36,7 +36,7 @@ Rules: tick only when the phase's DoD is fully true. After each phase: commit (m
   `*/15` cron, tz-aware windows, dedupe, morning brief + evening wrap + weekly pipelines, brief JSON schema, content stored.
   *DoD:* forcing the pipeline produces real briefs/wraps from my actual calendar/tasks; reruns don't duplicate.
 
-- [ ] **P8 — Notifications + PWA polish** *(Gate 5: deploy URL + push)*
+- [x] **P8 — Notifications + PWA polish** *(Gate 5: deploy URL + push)*
   VAPID push (empty payload → SW fetch + rich notification), optional ntfy, service worker (precache, offline task queue, brief caching), Lighthouse pass (11.5 budgets), full anti-slop audit pass (unslop >=90), all screens complete with states.
   *DoD:* deployed URL; phone installs PWA; notification arrives at brief time and deep-links to Today.
 

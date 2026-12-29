@@ -162,7 +162,7 @@ export function AccuracyScreen() {
         <button
           type="button"
           onClick={() => void load()}
-          className="tap-target mt-4 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)]"
+          className="tap-target mt-4 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
         >
           Retry
         </button>
@@ -174,7 +174,7 @@ export function AccuracyScreen() {
     <div className="space-y-8">
       <div>
         <h1
-          className="text-3xl leading-tight text-[var(--color-ink)]"
+          className="text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           Accuracy
@@ -193,35 +193,35 @@ export function AccuracyScreen() {
         className="grid gap-3 sm:grid-cols-3"
       >
         <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-          <p className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
+          <p className="text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">
             Typical error factor
           </p>
-          <p className="tabular-nums mt-2 text-3xl text-[var(--color-ink)]" style={{ fontFamily: 'var(--font-display)' }}>
+          <p className="tabular-nums mt-2 text-3xl text-[var(--color-ink)] tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
             {data.rollingErrorFactor !== null ? `${data.rollingErrorFactor.toFixed(2)}×` : '—'}
           </p>
         </div>
 
         <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-          <p className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
+          <p className="text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">
             Global multiplier
           </p>
-          <p className="tabular-nums mt-2 text-3xl text-[var(--color-accent)]" style={{ fontFamily: 'var(--font-display)' }}>
+          <p className="tabular-nums mt-2 text-3xl text-[var(--color-accent)] tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
             ×{data.global.factor.toFixed(2)}
           </p>
         </div>
 
         <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-          <p className="text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
+          <p className="text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">
             Completed samples
           </p>
-          <p className="tabular-nums mt-2 text-3xl text-[var(--color-ink)]" style={{ fontFamily: 'var(--font-display)' }}>
+          <p className="tabular-nums mt-2 text-3xl text-[var(--color-ink)] tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
             {data.totalSamples}
           </p>
         </div>
       </section>
 
       <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-        <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+        <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
           Insights
         </h2>
         <ul className="mt-3 space-y-2 text-sm text-[var(--color-ink)]">
@@ -234,7 +234,7 @@ export function AccuracyScreen() {
       </section>
 
       <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-        <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+        <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
           14-point error factor trend
         </h2>
         <div className="mt-4">
@@ -243,7 +243,7 @@ export function AccuracyScreen() {
       </section>
 
       <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-        <h2 className="text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+        <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
           Calibration table
         </h2>
         {data.scopes.length === 0 ? (
@@ -254,7 +254,7 @@ export function AccuracyScreen() {
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-[var(--color-border)] text-xs uppercase tracking-[0.08em] text-[var(--color-ink-muted)]">
+                <tr className="border-b border-[var(--color-border)] text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">
                   <th className="py-2 pr-4 font-normal">Scope</th>
                   <th className="py-2 pr-4 font-normal">Samples</th>
                   <th className="py-2 pr-4 font-normal">Factor</th>

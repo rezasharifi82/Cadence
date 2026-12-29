@@ -154,8 +154,17 @@ export async function runScheduledCron(
     } else {
       const { generateBrief } = await import('./briefs');
       const res = await generateBrief(env, { type, date: local.date, force: false });
-      if (res.created) generated.push(type);
-      else skippedExisting.push(type);
+      if (res.created) {
+        generated.push(type);
+        const { notifyBriefReady } = await import('../push/vapid');
+        await notifyBriefReady(env, {
+          type,
+          date: local.date,
+          headline: res.brief.content.headline,
+        });
+      } else {
+        skippedExisting.push(type);
+      }
     }
   }
 

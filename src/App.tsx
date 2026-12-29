@@ -162,7 +162,7 @@ export function App() {
 
   if (auth.status === 'loading') {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--color-canvas)] px-6">
+      <main className="mx-auto flex min-h-screen max-w-4xl items-center justify-center bg-[var(--color-canvas)] px-6">
         <p className="text-sm text-[var(--color-ink-muted)]" role="status" aria-live="polite">
           Checking session.
         </p>
@@ -172,7 +172,7 @@ export function App() {
 
   if (auth.status === 'error') {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--color-canvas)] px-6">
+      <main className="mx-auto flex min-h-screen max-w-4xl items-center justify-center bg-[var(--color-canvas)] px-6">
         <section className="w-full max-w-md rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-6">
           <h1
             className="text-2xl text-[var(--color-ink)]"
@@ -184,7 +184,7 @@ export function App() {
           <button
             type="button"
             onClick={() => void checkSession()}
-            className="tap-target mt-6 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90"
+            className="tap-target mt-6 cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
           >
             Retry
           </button>
@@ -195,13 +195,13 @@ export function App() {
 
   if (auth.status === 'unauthenticated') {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--color-canvas)] px-6">
+      <main className="mx-auto flex min-h-screen max-w-4xl items-center justify-center bg-[var(--color-canvas)] px-6">
         <section className="w-full max-w-sm rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-8">
-          <p className="text-xs uppercase tracking-[0.14em] text-[var(--color-ink-muted)]">
+          <p className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
             Cadence
           </p>
           <h1
-            className="mt-2 text-3xl leading-tight text-[var(--color-ink)]"
+            className="mt-2 text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             Enter your PIN
@@ -213,11 +213,11 @@ export function App() {
             <div>
               <label
                 htmlFor="pin-input"
-                className="block text-xs font-medium uppercase tracking-[0.08em] text-[var(--color-ink-muted)]"
+                className="block text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)]"
               >
                 PIN
               </label>
-              <input
+              <input aria-label="pin input"
                 id="pin-input"
                 name="pin"
                 type="password"
@@ -230,7 +230,7 @@ export function App() {
                 }}
                 aria-invalid={pinError ? 'true' : 'false'}
                 aria-describedby={pinError ? 'pin-error' : undefined}
-                className="tap-target tabular-nums mt-2 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-base text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] focus:border-[var(--color-accent)]"
+                className="tap-target tabular-nums mt-2 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-base text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] focus:border-[var(--color-accent)] motion-reduce:transition-none"
               />
               {pinError && (
                 <p id="pin-error" role="alert" className="mt-2 text-sm text-[var(--color-danger)]">
@@ -241,7 +241,7 @@ export function App() {
             <button
               type="submit"
               disabled={submitting}
-              className="tap-target w-full cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              className="tap-target w-full cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80"
             >
               {submitting ? 'Unlocking…' : 'Unlock'}
             </button>
@@ -275,7 +275,7 @@ export function App() {
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 text-sm text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)]"
+            className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 text-sm text-[var(--color-ink-muted)] transition-colors duration-[var(--dur-micro)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
           >
             Sign out
           </button>
@@ -317,7 +317,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveScreen('settings')}
-              className="min-h-[36px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-danger)] px-3 text-xs text-[var(--color-ink)] hover:border-[var(--color-accent)]"
+              className="min-h-[36px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-danger)] px-3 text-xs text-[var(--color-ink)] hover:border-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 disabled:opacity-50"
             >
               Reconnect in Settings
             </button>

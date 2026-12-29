@@ -9,6 +9,8 @@ export interface Env {
   GEMINI_API_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_JWK?: string;
 }
 
 export interface SessionPayload {

@@ -190,7 +190,7 @@ export default function WrappedScreen() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1
-            className="text-3xl leading-tight text-[var(--color-ink)]"
+            className="text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             Wrapped
@@ -288,16 +288,16 @@ export default function WrappedScreen() {
             <section className="flex min-h-[420px] flex-col justify-center rounded-[var(--radius-xl)] border border-[var(--color-border-strong)] bg-[var(--color-surface-1)] p-8 sm:p-12">
               {scenes[activeIdx].type === 'hero' && (
                 <div>
-                  <p className="text-xs uppercase tracking-[0.18em] text-[var(--color-accent)]">
+                  <p className="text-xs uppercase tracking-widest text-[var(--color-accent)]">
                     {String(scenes[activeIdx].data.act ?? 'ACT III · WRAPPED')}
                   </p>
                   <h2
-                    className="mt-4 max-w-[20ch] text-4xl leading-[1.06] text-[var(--color-ink)] sm:text-5xl"
+                    className="mt-4 max-w-[20ch] text-4xl leading-[1.06] text-[var(--color-ink)] sm:text-5xl tracking-tight"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
                     {String(scenes[activeIdx].data.headline)}
                   </h2>
-                  <p className="tabular-nums mt-4 text-xs uppercase tracking-[0.12em] text-[var(--color-ink-muted)]">
+                  <p className="tabular-nums mt-4 text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
                     {String(scenes[activeIdx].data.label ?? current.date)}
                   </p>
                 </div>
@@ -305,11 +305,11 @@ export default function WrappedScreen() {
 
               {scenes[activeIdx].type === 'stat' && (
                 <div>
-                  <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-ink-muted)]">
+                  <p className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
                     {String(scenes[activeIdx].data.label)}
                   </p>
                   <p
-                    className="tabular-nums mt-4 text-6xl text-[var(--color-accent)] sm:text-7xl"
+                    className="tabular-nums mt-4 text-6xl text-[var(--color-accent)] sm:text-7xl tracking-tight"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
                     {String(scenes[activeIdx].data.value)}
@@ -367,7 +367,7 @@ export default function WrappedScreen() {
                     aria-label={`Shareable card for ${current.date}`}
                   />
                   <div className="space-y-3">
-                    <p className="text-xs uppercase tracking-[0.14em] text-[var(--color-accent)]">
+                    <p className="text-xs uppercase tracking-widest text-[var(--color-accent)]">
                       Share card
                     </p>
                     <p className="max-w-[40ch] text-sm text-[var(--color-ink-muted)]">
@@ -376,7 +376,7 @@ export default function WrappedScreen() {
                     <button
                       type="button"
                       onClick={handleDownloadPng}
-                      className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)]"
+                      className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                     >
                       Download PNG
                     </button>

@@ -11,6 +11,7 @@ import { toolRoutes } from './routes/tools';
 import { gmailRoutes } from './routes/gmail';
 import { fileRoutes } from './routes/files';
 import { briefRoutes } from './routes/briefs';
+import { pushRoutes } from './routes/push';
 import { runScheduledCron } from './cron/scheduler';
 import { err, ok } from './lib/response';
 
@@ -37,6 +38,7 @@ app.route('/', toolRoutes);
 app.route('/', gmailRoutes);
 app.route('/', fileRoutes);
 app.route('/', briefRoutes);
+app.route('/', pushRoutes);
 
 app.all('/api/*', (c) => err(c, 'Not found', 404));
 

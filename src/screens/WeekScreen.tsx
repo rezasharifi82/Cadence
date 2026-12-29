@@ -89,7 +89,7 @@ export default function WeekScreen() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1
-            className="text-3xl leading-tight text-[var(--color-ink)]"
+            className="text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             Week
@@ -103,7 +103,7 @@ export default function WeekScreen() {
           type="button"
           disabled={generating}
           onClick={() => void handleGenerate()}
-          className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)] disabled:opacity-60"
+          className="tap-target cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-xs font-medium text-[var(--color-accent-ink)] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
         >
           {generating ? 'Planning…' : brief ? 'Regenerate week' : 'Generate weekly plan'}
         </button>
@@ -133,7 +133,7 @@ export default function WeekScreen() {
               key={day.id}
               className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-4"
             >
-              <h2 className="tabular-nums text-xs uppercase tracking-[0.12em] text-[var(--color-accent)]">
+              <h2 className="tabular-nums text-xs uppercase tracking-widest text-[var(--color-accent)]">
                 {day.data.label}
               </h2>
 
@@ -165,7 +165,7 @@ export default function WeekScreen() {
                           aria-label={`Move "${task.title}" to another day`}
                           value={day.data.date}
                           onChange={(e) => void handleReschedule(task.id, e.target.value)}
-                          className="min-h-[32px] rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-1 text-[11px] text-[var(--color-ink-muted)]"
+                          className="min-h-[32px] rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-1 text-[11px] text-[var(--color-ink-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
                         >
                           {days.map((opt) => (
                             <option key={opt.data.date} value={opt.data.date}>
