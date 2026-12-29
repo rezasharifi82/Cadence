@@ -274,3 +274,15 @@ Tracks completed phases, open items, blockers, and decisions made.
 ### Open / Next
 - **Action for user:** Add `https://cadence.sharifi-mohammadreza2002.workers.dev/api/connections/oauth/callback` to your Google Cloud Console OAuth Client's Authorized redirect URIs.
 - **Blocked on Gate 6 (Keystore / Android APK):** Ready to build **P9 — APK** (Bubblewrap TWA) once user confirms package ID and keystore backup location.
+
+## P9 — APK (In Progress — Waiting on User Script — 2026-12-30)
+
+### What was prepared (no downloads run by agent)
+- Added `worker/lib/assetlinks.ts` + wired `/.well-known/assetlinks.json` in `worker/index.ts` for `com.maresha.cadence` (reads `ASSETLINKS_SHA256` and `ANDROID_PACKAGE_ID`).
+- Added unit tests in `tests/assetlinks.test.ts`.
+- Updated `.gitignore` to exclude `twa/` Gradle build artifacts, keystores, and APK/AAB binaries.
+- Wrote user-run script `scripts/setup-apk-tools.sh` (installs OpenJDK 17 + `@bubblewrap/cli`, initializes & builds `com.maresha.cadence` with `GRADLE_OPTS="-Xmx2g"`, extracts public SHA-256 fingerprint, writes reference file `twa/apk-build-info.txt`).
+- Created GitHub Actions workflow `.github/workflows/apk.yml` for tag-based (`v*`) APK builds.
+
+### Waiting on user
+- Run `./scripts/setup-apk-tools.sh` locally, back up `twa/android.keystore` + password to password manager, and reply **"done"** so the agent can read `twa/apk-build-info.txt`, set `ASSETLINKS_SHA256` on Cloudflare, and verify `/.well-known/assetlinks.json` live.

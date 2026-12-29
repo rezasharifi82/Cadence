@@ -11,6 +11,8 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_JWK?: string;
+  ASSETLINKS_SHA256?: string;
+  ANDROID_PACKAGE_ID?: string;
 }
 
 export interface SessionPayload {

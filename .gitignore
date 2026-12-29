@@ -8,5 +8,13 @@ dist/
 *.jks
 *.apk
 *.aab
+twa/app/build/
+twa/.gradle/
+twa/build/
+twa/android.keystore
+twa/*.keystore
+twa/*.jks
+twa/*.apk
+twa/*.aab
 .DS_Store
 coverage/

@@ -13,6 +13,7 @@ import { fileRoutes } from './routes/files';
 import { briefRoutes } from './routes/briefs';
 import { pushRoutes } from './routes/push';
 import { runScheduledCron } from './cron/scheduler';
+import { buildAssetLinks, DEFAULT_ANDROID_PACKAGE_ID } from './lib/assetlinks';
 import { err, ok } from './lib/response';
 
 const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
@@ -43,7 +44,11 @@ app.route('/', pushRoutes);
 app.all('/api/*', (c) => err(c, 'Not found', 404));
 
 app.get('/.well-known/assetlinks.json', (c) => {
-  return c.json([], 200, {
+  const links = buildAssetLinks(
+    c.env.ANDROID_PACKAGE_ID || DEFAULT_ANDROID_PACKAGE_ID,
+    c.env.ASSETLINKS_SHA256,
+  );
+  return c.json(links, 200, {
     'Content-Type': 'application/json',
     'Cache-Control': 'public, max-age=300',
   });
