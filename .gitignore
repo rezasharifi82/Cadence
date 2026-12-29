@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env
+.env.*
+*.keystore
+*.jks
+*.apk
+*.aab
+.DS_Store
+coverage/
