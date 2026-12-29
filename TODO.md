@@ -12,7 +12,7 @@ Rules: tick only when the phase's DoD is fully true. After each phase: commit (m
   Clone/fetch and actually read: cinematic-scroll `SKILL.md`, AntiSlopUI `SKILL.md` (`npx skills add Vanszs/AntiSlopUI`), unslop docs. Re-check Gemini rate-limit page and Cloudflare limits (Section 2). Write a 1-page `docs/design-notes.md` distilling rules you'll enforce.
   *DoD:* `design-notes.md` exists and cites concrete rules from all three sources.
 
-- [ ] **P2 — Cloudflare skeleton** *(Gate 1: Cloudflare)*
+- [x] **P2 — Cloudflare skeleton** *(Gate 1: Cloudflare)*
   Worker + Hono, static assets placeholder PWA, D1 created + migrations applied, KV + R2 bound, `wrangler dev` runs, PIN auth + session works.
   *DoD:* local dev serves app shell; `/api/me` returns user after PIN login; D1 tables exist.
 

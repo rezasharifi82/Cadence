@@ -1,0 +1,48 @@
+:root {
+  /* Palette — dark paper canvas, single warm amber accent */
+  --color-canvas: #0b0b0d;
+  --color-surface-1: #131316;
+  --color-surface-2: #1b1b20;
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-accent: #e8b14e;
+  --color-accent-ink: #0b0b0d;
+  --color-ink: #ece7da;
+  --color-ink-muted: #a39e93;
+  --color-danger: #e06c65;
+
+  /* Typography */
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Radius scale */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 9999px;
+
+  /* Motion tokens */
+  --dur-micro: 160ms;
+  --dur-scene: 400ms;
+  --dur-cinematic: 700ms;
+  --ease-cadence: cubic-bezier(0.22, 0.8, 0.24, 1);
+
+  /* Layout */
+  --tap-min: 44px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

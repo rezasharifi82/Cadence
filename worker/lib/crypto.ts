@@ -1,0 +1,87 @@
+const ENC_PREFIX = 'v1';
+
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+
+export function toBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function fromBase64Url(str: string): Uint8Array {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (padded.length % 4)) % 4;
+  const binary = atob(padded + '='.repeat(padLen));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function decodeBase64Key(base64Key: string): Uint8Array {
+  const normalized = base64Key.trim().replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (normalized.length % 4)) % 4;
+  const binary = atob(normalized + '='.repeat(padLen));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  if (bytes.byteLength !== 32) {
+    throw new Error('TOKEN_ENC_KEY must decode to 32 bytes for AES-GCM-256');
+  }
+  return bytes;
+}
+
+async function importAesKey(base64Key: string): Promise<CryptoKey> {
+  const keyBytes = decodeBase64Key(base64Key);
+  return crypto.subtle.importKey('raw', keyBytes as BufferSource, { name: 'AES-GCM' }, false, [
+    'encrypt',
+    'decrypt',
+  ]);
+}
+
+export async function encryptJson(obj: unknown, base64Key: string): Promise<string> {
+  const key = await importAesKey(base64Key);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plaintext = textEncoder.encode(JSON.stringify(obj));
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: iv as BufferSource },
+    key,
+    plaintext as BufferSource,
+  );
+  return `${ENC_PREFIX}:${toBase64Url(iv)}:${toBase64Url(new Uint8Array(ciphertext))}`;
+}
+
+export async function decryptJson<T>(blob: string, base64Key: string): Promise<T> {
+  const parts = blob.split(':');
+  if (parts.length !== 3 || parts[0] !== ENC_PREFIX) {
+    throw new Error('Invalid encrypted blob format');
+  }
+  const [, ivB64, ctB64] = parts;
+  const key = await importAesKey(base64Key);
+  const iv = fromBase64Url(ivB64);
+  const ciphertext = fromBase64Url(ctB64);
+  const plaintext = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: iv as BufferSource },
+    key,
+    ciphertext as BufferSource,
+  );
+  return JSON.parse(textDecoder.decode(plaintext)) as T;
+}
+
+export function timingSafeEqual(a: string, b: string): boolean {
+  const aBytes = textEncoder.encode(a);
+  const bBytes = textEncoder.encode(b);
+  const len = Math.max(aBytes.byteLength, bBytes.byteLength);
+  let diff = aBytes.byteLength ^ bBytes.byteLength;
+  for (let i = 0; i < len; i++) {
+    const aVal = i < aBytes.byteLength ? aBytes[i] : 0;
+    const bVal = i < bBytes.byteLength ? bBytes[i] : 0;
+    diff |= aVal ^ bVal;
+  }
+  return diff === 0;
+}

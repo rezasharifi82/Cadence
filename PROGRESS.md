@@ -45,3 +45,32 @@ Tracks completed phases, open items, blockers, and decisions made.
 
 ### Open / Next
 - **Blocked on Gate 1 (Cloudflare):** User needs to run `wrangler login` (or `/home/mreza/.npm-global/bin/wrangler login`) and confirm their Cloudflare account before **P2 — Cloudflare skeleton** can create D1/KV/R2 resources and deploy/test Worker secrets.
+
+## P2 — Cloudflare skeleton (Complete — 2026-12-30)
+
+### What was built
+- **Cloudflare resources (Free tier):**
+  - D1 database `cadence-db` (`8c55cd1b-8969-47a1-928a-447a87cdd5b8`, region `WEUR`).
+  - KV namespace `cadence-kv` (`113b507b03364991b8c14f42cc0043a6`).
+  - R2 bucket `cadence-files` (enabled by user in dashboard).
+- **Config & schema:**
+  - `wrangler.jsonc` binding `DB`, `KV`, `FILES`, `ASSETS` (SPA fallback, `run_worker_first` for `/api/*` and `/.well-known/*`), and single cron `*/15 * * * *`.
+  - `migrations/0001_init.sql` (exact 10 tables + 2 indexes from `SPEC.md` §5) applied **locally and remotely**.
+  - Local `.dev.vars` generated with `openssl` (`SESSION_SECRET`, `TOKEN_ENC_KEY`, `APP_PIN=123456`), mode `600`, gitignored.
+- **Worker backend (`worker/`):** Hono router with `/api/health`, `/api/auth/login`, `/api/auth/logout`, `/api/me`, `/api/settings` (GET/PUT), `/.well-known/assetlinks.json`, static asset fallback, P2 cron stub; WebCrypto AES-GCM-256 token vault (`worker/lib/crypto.ts`) and HMAC-SHA256 session cookies (`worker/lib/session.ts`).
+- **Placeholder PWA shell (`design/`, `public/`, `src/`):** Dark-paper + warm-amber tokens (`design/tokens.css`), `manifest.webmanifest`, SVG icon, PIN login view with loading/error/offline states, and 7-tab shell (`Today`, `Chat`, `Tasks`, `Week`, `Wrapped`, `Accuracy`, `Settings`).
+- **Tests:** `tests/crypto.test.ts` (6 passing Vitest unit tests covering AES-GCM round-trip/tamper/wrong-key and HMAC session sign/verify/tamper/expiry).
+
+### Verification
+- `npm run typecheck` passed (both `tsconfig.json` and `tsconfig.worker.json`).
+- `npm run test` passed (`6 passed (6)`).
+- `npm run build` passed (`dist/assets/index-*.js` ~`72.08 kB` gzip, well under `250 KB` budget).
+- Local D1 verified: all 10 app tables present.
+- `wrangler dev --port 8787` end-to-end `curl` checks passed (`/`, `/api/health`, `/api/me` 401→login→200→settings→assetlinks→logout→401).
+
+### Decisions made
+- Split TypeScript checking into `tsconfig.json` (DOM/React) and `tsconfig.worker.json` (`@cloudflare/workers-types`) so strict typing covers both without type collisions.
+- Kept `.dev.vars` local only with `chmod 600`; remote secrets (`SESSION_SECRET`, `TOKEN_ENC_KEY`, `APP_PIN`, `GEMINI_API_KEY`) will be uploaded via `wrangler secret put` before remote deploy.
+
+### Open / Next
+- **Blocked on Gate 2 (Gemini API key):** User creates a free AI Studio API key, puts `GEMINI_API_KEY` into `.dev.vars`, and reports the free **RPD** limit + available Flash/Flash-Lite model IDs from `aistudio.google.com/rate-limit` before **P3 — Gemini proxy + chat core**.
