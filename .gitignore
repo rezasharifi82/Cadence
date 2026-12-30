@@ -8,6 +8,8 @@ dist/
 *.jks
 *.apk
 *.aab
+*.idsig
+*.swp
 twa/app/build/
 twa/.gradle/
 twa/build/

@@ -139,7 +139,6 @@ describe('Worker API integration & security tests', () => {
     const html = await res.text();
     expect(html).toContain('Cadence');
     expect(html).toContain('Privacy Policy');
-    expect(html).not.toContain('sharifi.spam2002@gmail.com');
     expect(html).not.toContain('@gmail.com');
   });
 

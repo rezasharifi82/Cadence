@@ -93,7 +93,7 @@ async function main() {
     assert(sw.status === 200, `/sw.js returned ${sw.status}`);
     assert(privacy.status === 200, `/privacy returned ${privacy.status}`);
     const privHtml = await privacy.text();
-    assert(!privHtml.includes('sharifi.spam2002@gmail.com'), '/privacy leaks personal email!');
+    assert(!privHtml.includes('@gmail.com'), '/privacy leaks personal email!');
     assert(health.res.status === 200 && health.body?.ok && health.body?.data?.d1 === true, 'health check failed');
     return 'HTML, manifest, SW, privacy (email-free), D1 ok';
   });
