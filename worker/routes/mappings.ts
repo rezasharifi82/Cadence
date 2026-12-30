@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth';
 import { err, ok } from '../lib/response';
 import { extractSpreadsheetId, getSpreadsheetMeta, previewSheetRows } from '../google/apis';
 import { GoogleReauthError } from '../google/oauth';
+import { importTasksFromSheet, syncGoogleTasks } from '../google/sync';
 
 export const mappingRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
 
@@ -213,5 +214,31 @@ mappingRoutes.post('/api/mappings/:id/preview', requireAuth, async (c) => {
   } catch (e) {
     if (e instanceof GoogleReauthError) return err(c, e.message, 401);
     return err(c, e instanceof Error ? e.message : 'Preview failed', 502);
+  }
+});
+
+mappingRoutes.post('/api/mappings/:id/import', requireAuth, async (c) => {
+  const id = c.req.param('id');
+  const row = await c.env.DB.prepare('SELECT id, connection_id, kind FROM mappings WHERE id = ?')
+    .bind(id)
+    .first<{ id: string; connection_id: string; kind: string }>();
+
+  if (!row) {
+    return err(c, 'Mapping not found', 404);
+  }
+
+  try {
+    if (row.kind === 'sheet') {
+      const res = await importTasksFromSheet(c.env, row.id);
+      return ok(c, { kind: 'sheet', ...res });
+    }
+    if (row.kind === 'tasklist') {
+      const res = await syncGoogleTasks(c.env, row.connection_id, row.id);
+      return ok(c, { kind: 'tasklist', ...res });
+    }
+    return err(c, `Import is only supported for sheet and tasklist mappings (got "${row.kind}").`, 400);
+  } catch (e) {
+    if (e instanceof GoogleReauthError) return err(c, e.message, 401);
+    return err(c, e instanceof Error ? e.message : 'Import failed', 502);
   }
 });

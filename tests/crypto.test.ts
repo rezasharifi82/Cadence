@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decryptJson, encryptJson, toBase64Url } from '../worker/lib/crypto';
+import { decryptJson, encryptJson, hashPassword, toBase64Url, verifyPassword } from '../worker/lib/crypto';
 import { signSessionToken, verifySessionToken } from '../worker/lib/session';
 
 function makeKeyBase64(): string {
@@ -56,5 +56,21 @@ describe('session tokens (HMAC-SHA256)', () => {
     const now = 1_700_000_000;
     const token = await signSessionToken(secret, now, 60);
     expect(await verifySessionToken(token, secret, now + 61)).toBeNull();
+  });
+});
+
+describe('password hashing (PBKDF2-SHA256)', () => {
+  it('hashes with salt and verifies matching password', async () => {
+    const hash = await hashPassword('MyStr0ng!Pass#2026', 20_000);
+    expect(hash.startsWith('pbkdf2_sha256$20000$')).toBe(true);
+    expect(await verifyPassword('MyStr0ng!Pass#2026', hash)).toBe(true);
+    expect(await verifyPassword('WrongPassword', hash)).toBe(false);
+    expect(await verifyPassword('MyStr0ng!Pass#2026', 'invalid-format')).toBe(false);
+  });
+
+  it('produces distinct salts for the same password', async () => {
+    const h1 = await hashPassword('SamePassword123!', 20_000);
+    const h2 = await hashPassword('SamePassword123!', 20_000);
+    expect(h1).not.toBe(h2);
   });
 });

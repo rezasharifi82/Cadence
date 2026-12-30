@@ -5,6 +5,8 @@ export interface Env {
   ASSETS: Fetcher;
   SESSION_SECRET: string;
   TOKEN_ENC_KEY: string;
+  AUTH_USERNAME?: string;
+  AUTH_PASSWORD_HASH?: string;
   APP_PIN?: string;
   GEMINI_API_KEY?: string;
   GOOGLE_CLIENT_ID?: string;

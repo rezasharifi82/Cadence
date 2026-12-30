@@ -8,7 +8,8 @@ import {
   completeGoogleOAuth,
   GoogleReauthError,
 } from '../google/oauth';
-import { listCalendars, listTaskLists } from '../google/apis';
+import { listCalendars, listRecentSpreadsheets, listTaskLists } from '../google/apis';
+import { invalidateCalendarCache, syncGoogleTasks } from '../google/sync';
 
 export const connectionRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
 
@@ -229,14 +230,26 @@ connectionRoutes.get('/api/connections/oauth/callback', async (c) => {
   }
 });
 
+connectionRoutes.post('/api/connections/sync', requireAuth, async (c) => {
+  try {
+    const syncRes = await syncGoogleTasks(c.env);
+    await invalidateCalendarCache(c.env);
+    return ok(c, syncRes);
+  } catch (e) {
+    if (e instanceof GoogleReauthError) return err(c, e.message, 401);
+    return err(c, e instanceof Error ? e.message : 'Google sync failed', 502);
+  }
+});
+
 connectionRoutes.post('/api/connections/:id/discover', requireAuth, async (c) => {
   const id = c.req.param('id');
   try {
-    const [taskLists, calendars] = await Promise.all([
+    const [taskLists, calendars, sheets] = await Promise.all([
       listTaskLists(c.env, id),
       listCalendars(c.env, id),
+      listRecentSpreadsheets(c.env, id, 20),
     ]);
-    return ok(c, { taskLists, calendars });
+    return ok(c, { taskLists, calendars, sheets });
   } catch (e) {
     if (e instanceof GoogleReauthError) return err(c, e.message, 401);
     return err(c, e instanceof Error ? e.message : 'Discovery failed', 502);

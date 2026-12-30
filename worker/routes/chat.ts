@@ -10,6 +10,7 @@ import {
   formatMappingsSummary,
   loadMappingsWithStatus,
 } from '../google/executor';
+import { fetchLiveCalendarEvents } from '../google/sync';
 import { fetchReadableWebPage } from '../lib/webfetch';
 import { decryptJson } from '../lib/crypto';
 import { fetchGmailSummaries, type GmailSummary, type ImapCredentials } from '../imap/client';
@@ -199,6 +200,27 @@ chatRoutes.post('/api/chat', requireAuth, async (c) => {
 
   // P6 extra context: pasted URLs, Gmail unread summaries, and uploaded R2 files.
   const extraContextSections: string[] = [];
+
+  // Live Google Calendar events (next 7 days) + explicit connection status
+  try {
+    const calRes = await fetchLiveCalendarEvents(c.env, 7);
+    if (calRes.googleConnected) {
+      if (calRes.events.length > 0) {
+        const lines = calRes.events.slice(0, 20).map(
+          (e) => `- ${e.start.slice(0, 16).replace('T', ' ')} -> ${e.end.slice(11, 16)} | ${e.summary} (${e.calendarName})`,
+        );
+        extraContextSections.push(
+          `[Google Calendar — next 7 days (${calRes.events.length} events)]\n${lines.join('\n')}`,
+        );
+      } else {
+        extraContextSections.push(
+          '[Google Calendar: connected and active, 0 events scheduled in the next 7 days.]',
+        );
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
 
   const urls = Array.from(new Set(message.match(/https?:\/\/[^\s<>")]+/g) ?? [])).slice(0, 2);
   for (const url of urls) {

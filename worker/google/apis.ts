@@ -293,6 +293,141 @@ export async function appendSheetRow(
   return { updatedRange: json.updates?.updatedRange };
 }
 
+export interface GoogleTaskItem {
+  id: string;
+  title: string;
+  notes?: string;
+  due?: string;
+  status: string;
+  updated?: string;
+  webViewLink?: string;
+}
+
+export interface GoogleDriveSheetSummary {
+  id: string;
+  name: string;
+  modifiedTime?: string;
+  webViewLink?: string;
+}
+
+export async function listGoogleTasks(
+  env: Env,
+  connectionId: string,
+  taskListId: string,
+  maxResults = 100,
+): Promise<GoogleTaskItem[]> {
+  const params = new URLSearchParams({
+    showCompleted: 'false',
+    showHidden: 'false',
+    maxResults: String(Math.max(1, Math.min(100, maxResults))),
+  });
+  const res = await googleFetch(
+    env,
+    connectionId,
+    `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(taskListId)}/tasks?${params.toString()}`,
+  );
+  const json = (await res.json().catch(() => ({}))) as {
+    items?: Array<{
+      id?: string;
+      title?: string;
+      notes?: string;
+      due?: string;
+      status?: string;
+      updated?: string;
+      webViewLink?: string;
+    }>;
+    error?: { message?: string };
+  };
+  if (!res.ok) {
+    throw new Error(json.error?.message ?? `Google Tasks fetch failed (${res.status}).`);
+  }
+  return (json.items ?? [])
+    .filter((t): t is GoogleTaskItem => typeof t.id === 'string' && typeof t.title === 'string' && t.title.trim().length > 0)
+    .map((t) => ({
+      id: t.id,
+      title: t.title.trim(),
+      notes: t.notes,
+      due: t.due,
+      status: t.status ?? 'needsAction',
+      updated: t.updated,
+      webViewLink: t.webViewLink,
+    }));
+}
+
+export async function deleteCalendarEvent(
+  env: Env,
+  connectionId: string,
+  calendarId: string,
+  eventId: string,
+): Promise<void> {
+  const res = await googleFetch(
+    env,
+    connectionId,
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    { method: 'DELETE' },
+  );
+  if (!res.ok && res.status !== 404 && res.status !== 410) {
+    const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+    throw new Error(json.error?.message ?? `Calendar delete failed (${res.status}).`);
+  }
+}
+
+export async function listRecentSpreadsheets(
+  env: Env,
+  connectionId: string,
+  maxResults = 20,
+): Promise<GoogleDriveSheetSummary[]> {
+  // Uses existing non-restricted drive.file scope — returns spreadsheets created or opened with this app.
+  const params = new URLSearchParams({
+    q: "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
+    fields: 'files(id,name,modifiedTime,webViewLink)',
+    orderBy: 'modifiedTime desc',
+    pageSize: String(Math.max(1, Math.min(50, maxResults))),
+  });
+  try {
+    const res = await googleFetch(
+      env,
+      connectionId,
+      `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
+    );
+    if (!res.ok) return [];
+    const json = (await res.json().catch(() => ({}))) as {
+      files?: Array<{ id?: string; name?: string; modifiedTime?: string; webViewLink?: string }>;
+    };
+    return (json.files ?? [])
+      .filter((f): f is { id: string; name: string; modifiedTime?: string; webViewLink?: string } =>
+        typeof f.id === 'string' && typeof f.name === 'string',
+      );
+  } catch {
+    return [];
+  }
+}
+
+export async function readSheetRows(
+  env: Env,
+  connectionId: string,
+  spreadsheetId: string,
+  tabName?: string,
+  maxRows = 100,
+): Promise<{ activeTab: string; rows: string[][] }> {
+  const meta = await getSpreadsheetMeta(env, connectionId, spreadsheetId);
+  const activeTab = tabName && meta.tabs.includes(tabName) ? tabName : meta.tabs[0] ?? 'Sheet1';
+  const range = `${activeTab}!A1:Z${Math.max(1, Math.min(500, maxRows))}`;
+  const res = await googleFetch(
+    env,
+    connectionId,
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`,
+  );
+  const json = (await res.json().catch(() => ({}))) as {
+    values?: string[][];
+    error?: { message?: string };
+  };
+  if (!res.ok) {
+    throw new Error(json.error?.message ?? `Sheets read failed (${res.status}).`);
+  }
+  return { activeTab, rows: json.values ?? [] };
+}
+
 export async function readGoogleDocText(
   env: Env,
   connectionId: string,

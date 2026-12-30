@@ -36,6 +36,7 @@ interface MappingRow {
 interface DiscoveredResources {
   taskLists: Array<{ id: string; title: string }>;
   calendars: Array<{ id: string; summary: string; primary?: boolean }>;
+  sheets?: Array<{ id: string; name: string; modifiedTime?: string }>;
 }
 
 interface SheetPreview {
@@ -546,14 +547,15 @@ export function SettingsScreen() {
     void loadAll();
   }
 
-  async function handlePreviewSheet(tabOverride?: string) {
-    if (!mapConnId || !sheetUrl.trim()) return;
+  async function handlePreviewSheet(tabOverride?: string, urlOverride?: string) {
+    const targetUrl = (urlOverride ?? sheetUrl).trim();
+    if (!mapConnId || !targetUrl) return;
     setError(null);
     const res = await apiFetch<SheetPreview>('/api/mappings/preview-sheet', {
       method: 'POST',
       body: JSON.stringify({
         connection_id: mapConnId,
-        spreadsheet_url_or_id: sheetUrl.trim(),
+        spreadsheet_url_or_id: targetUrl,
         tab_name: tabOverride ?? (sheetTab || undefined),
       }),
     });
@@ -599,6 +601,42 @@ export function SettingsScreen() {
       return;
     }
     setMappings((prev) => prev.filter((m) => m.id !== id));
+  }
+
+  async function handleImportMapping(m: MappingRow) {
+    setConnBusy(true);
+    setError(null);
+    setStatus(null);
+    const res = await apiFetch<{ kind: string; imported: number; skipped: number }>(
+      `/api/mappings/${m.id}/import`,
+      { method: 'POST' },
+    );
+    setConnBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setStatus(`Imported ${res.data.imported} task(s) from "${m.display_name}" (${res.data.skipped} skipped).`);
+  }
+
+  async function handleSyncAllGoogle() {
+    setConnBusy(true);
+    setError(null);
+    setStatus(null);
+    const res = await apiFetch<{ imported: number; skipped: number; mappedCreated: number; errors: string[] }>(
+      '/api/connections/sync',
+      { method: 'POST' },
+    );
+    setConnBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setStatus(
+      `Synced Google: ${res.data.imported} imported, ${res.data.skipped} skipped, ${res.data.mappedCreated} default mapping(s) created` +
+        (res.data.errors.length > 0 ? ` (${res.data.errors.join('; ')})` : '.'),
+    );
+    void loadAll();
   }
 
   if (loading) {
@@ -655,9 +693,21 @@ export function SettingsScreen() {
 
       {/* Connections */}
       <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-1)] p-5">
-        <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
-          Connections
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
+            Connections
+          </h2>
+          {googleConnections.length > 0 && (
+            <button
+              type="button"
+              disabled={connBusy}
+              onClick={() => void handleSyncAllGoogle()}
+              className="min-h-[36px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-3 text-xs text-[var(--color-accent)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
+            >
+              {connBusy ? 'Syncing…' : 'Sync Google Tasks & Auto-Map'}
+            </button>
+          )}
+        </div>
 
         {connections.length === 0 ? (
           <p className="text-sm text-[var(--color-ink-muted)]">
@@ -1000,13 +1050,25 @@ export function SettingsScreen() {
                     {m.is_default ? ' · default' : ''}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteMapping(m.id)}
-                  className="min-h-[36px] cursor-pointer px-2 text-[var(--color-danger)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
-                >
-                  Remove
-                </button>
+                <div className="flex items-center gap-2">
+                  {(m.kind === 'sheet' || m.kind === 'tasklist') && (
+                    <button
+                      type="button"
+                      disabled={connBusy}
+                      onClick={() => void handleImportMapping(m)}
+                      className="min-h-[36px] cursor-pointer rounded-[var(--radius-sm)] border border-[var(--color-accent)] px-2 text-[var(--color-accent)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
+                    >
+                      Import tasks
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteMapping(m.id)}
+                    className="min-h-[36px] cursor-pointer px-2 text-[var(--color-danger)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
+                  >
+                    Remove
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -1045,9 +1107,40 @@ export function SettingsScreen() {
                 onClick={() => void handleDiscover()}
                 className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-3 text-xs text-[var(--color-ink)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
               >
-                {discoverBusy ? 'Loading…' : 'Load lists & calendars'}
+                {discoverBusy ? 'Loading…' : 'Load lists, calendars & sheets'}
               </button>
             </div>
+
+            {discovered?.sheets && (
+              <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3 text-xs">
+                <p className="uppercase tracking-wider text-[var(--color-ink-muted)]">
+                  Recent Google Sheets ({discovered.sheets.length})
+                </p>
+                {discovered.sheets.length === 0 ? (
+                  <p className="text-[var(--color-ink-muted)]">
+                    No spreadsheets found via non-restricted drive.file scope. Paste any Google Sheet URL or ID below to connect and import its tasks.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {discovered.sheets.map((sh) => (
+                      <li key={sh.id} className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="truncate text-[var(--color-ink)]">{sh.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSheetUrl(sh.id);
+                            void handlePreviewSheet(undefined, sh.id);
+                          }}
+                          className="min-h-[32px] cursor-pointer rounded-[var(--radius-sm)] border border-[var(--color-accent)] px-2 text-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
+                        >
+                          Preview &amp; map
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             {discovered && (
               <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3">

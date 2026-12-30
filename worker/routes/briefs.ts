@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth';
 import { err, ok } from '../lib/response';
 import { generateBrief } from '../cron/briefs';
 import { getLocalTimeParts, type BriefType } from '../cron/scheduler';
+import { fetchLiveCalendarEvents } from '../google/sync';
 
 export const briefRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
 
@@ -34,7 +35,7 @@ briefRoutes.get('/api/today', requireAuth, async (c) => {
   const tz = tzRow?.value || 'UTC';
   const todayDate = getLocalTimeParts(new Date(), tz).date;
 
-  const [morningRow, eveningRow, weeklyRow, tasksRes] = await Promise.all([
+  const [morningRow, eveningRow, weeklyRow, tasksRes, calRes] = await Promise.all([
     c.env.DB.prepare("SELECT * FROM briefs WHERE date = ? AND type = 'morning'")
       .bind(todayDate)
       .first<Record<string, unknown>>(),
@@ -54,9 +55,17 @@ briefRoutes.get('/api/today', requireAuth, async (c) => {
          COALESCE(t.priority, 0) DESC,
          CASE WHEN t.due_at IS NULL THEN 1 ELSE 0 END ASC,
          t.due_at ASC
-       LIMIT 12`,
+       LIMIT 20`,
     ).all<Record<string, unknown>>(),
+    fetchLiveCalendarEvents(c.env, 7),
   ]);
+
+  const nowMs = Date.now();
+  const next24hMs = nowMs + 24 * 60 * 60 * 1000;
+  const calendarEvents = calRes.events.filter((e) => {
+    const t = Date.parse(e.start);
+    return !Number.isNaN(t) && t <= next24hMs;
+  });
 
   return ok(c, {
     date: todayDate,
@@ -65,6 +74,10 @@ briefRoutes.get('/api/today', requireAuth, async (c) => {
     hasEveningWrap: Boolean(eveningRow),
     weeklyBrief: weeklyRow ? formatRow(weeklyRow) : null,
     tasks: tasksRes.results ?? [],
+    calendarEvents,
+    upcomingEvents: calRes.events,
+    googleConnected: calRes.googleConnected,
+    calendarErrors: calRes.errors,
   });
 });
 

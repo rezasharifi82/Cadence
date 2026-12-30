@@ -8,16 +8,18 @@ Step-by-step instructions to open, unlock, configure, and use **Cadence** every 
 
 ---
 
-## 1. Read Your `APP_PIN` (Never Printed in Git or Chat)
+## 1. Read Your Login Credentials (Never Printed in Git or Chat)
 
-Your production `APP_PIN` is stored locally in `.dev.vars` (`chmod 600`, gitignored). Run this on your laptop terminal whenever you need it:
+Cadence uses a strong random **Username + Password** hashed with **PBKDF2-SHA256** (`100,000` iterations, salted) plus KV brute-force rate limiting (5 failed attempts → 15-minute `429` lockout) and 7-day `HttpOnly` sessions.
+
+Your credentials live locally in `.dev.vars` (`chmod 600`, gitignored). Run this on your laptop terminal whenever you need them:
 
 ```bash
 cd /home/mreza/Desktop/Sources/TodoApp/cadence
-grep '^APP_PIN=' .dev.vars
+grep -E '^AUTH_(USERNAME|PASSWORD)=' .dev.vars
 ```
 
-Back up `.dev.vars` and `twa/android.keystore` into your password manager.
+Back up `.dev.vars` and `twa/android.keystore` into your password manager. (The old 6-digit `APP_PIN` is disabled whenever `AUTH_PASSWORD_HASH` is configured.)
 
 ---
 
@@ -25,7 +27,7 @@ Back up `.dev.vars` and `twa/android.keystore` into your password manager.
 
 ### Option A — Live Deployed App (Recommended)
 1. Open **`https://cadence.sharifi-mohammadreza2002.workers.dev`** in Chrome/Edge/Firefox.
-2. Enter your 6-digit **`APP_PIN`** from `.dev.vars` and click **Unlock**.
+2. Enter your **`AUTH_USERNAME`** and **`AUTH_PASSWORD`** from `.dev.vars` and click **Sign in**.
 3. Optional desktop install: click the **Install Cadence** icon in Chrome's address bar to run Cadence as a standalone desktop window with offline support.
 
 ### Option B — Local Development Server
@@ -38,10 +40,10 @@ Then open **`http://127.0.0.1:8787`**. (Add `export PATH="$HOME/.npm-global/bin:
 ### Screens Overview (Navigation Bar)
 | Tab | What You Do There |
 | --- | --- |
-| **Today** | Cinematic scroll-driven morning brief (4 scenes: headline, timeline, first move, slip risks) + compact open-task list below. Scroll forward and backward to scrub. |
-| **Chat** | Ping-pong planner powered by Gemini. Say *"I need to prep for my databases exam"*; Cadence asks one short question per turn (max 5), then proposes editable task/calendar/sheet cards. Confirm to save locally and push to connected Google destinations. Also answers questions about uploaded R2 files, pasted URLs, and unread Gmail. |
-| **Tasks** | Quick-add bar at top (calibrated estimate + confirm card), grouped Today/Next/Done lists, live `mm:ss` timer, task detail dialog, and completion dialog (*"How long did it actually take?"* with `15/30/45/60m` chips). Works offline — toggles queue and sync on reconnect. |
-| **Week** | 7-day rolling plan generated Sunday evening. Tap any task to reschedule without drag-and-drop. |
+| **Today** | Cinematic scroll-driven morning brief (4 scenes) + live **Today's Calendar** (next 24h) + **Sync Google** button + compact open-task list below. |
+| **Chat** | Ping-pong planner powered by Gemini with live 7-day Google Calendar awareness. Proposes editable task/calendar/sheet cards; also answers questions about R2 files, pasted URLs, and unread Gmail. |
+| **Tasks** | Quick-add bar at top (calibrated estimate + confirm card), **Sync Google Tasks** button, grouped Today/Next/Done lists, live `mm:ss` timer, detail editor, and actuals prompt. Works offline. |
+| **Week** | Live 7-day Google Calendar & task schedule with **+ Add event**, **Remove event**, **Sync Google**, and tap-to-reschedule backlog tasks. |
 | **Wrapped** | Nightly animated 6-scene recap (completed count, focus minutes, accuracy, streak, and shareable `1080×1350` PNG download). Supports both scroll scrubbing and Play/Pause auto-advance, plus browsing past wraps. |
 | **Accuracy** | Self-improving estimator dashboard: rolling typical error factor (goal `<= 1.2×`), 14-point inline SVG trend chart, per-category calibration factors, and plain-language insights. |
 | **Settings** | **The Admin Panel** — configure everything without redeploying (detailed below). |

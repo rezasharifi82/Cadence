@@ -2,7 +2,7 @@ import type { SessionPayload } from '../types';
 import { fromBase64Url, toBase64Url } from './crypto';
 
 export const SESSION_COOKIE_NAME = 'cadence_session';
-const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();

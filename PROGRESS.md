@@ -312,3 +312,27 @@ Tracks completed phases, open items, blockers, and decisions made.
 - Add `https://cadence.sharifi-mohammadreza2002.workers.dev/api/connections/oauth/callback` to Google Cloud Console OAuth Client Authorized redirect URIs.
 - Transfer & sideload `twa/app-release-signed.apk` onto your Android phone and run `scripts/smoke.md`.
 - Add GitHub Actions secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and optionally `ANDROID_KEYSTORE_*`) to enable automated CI deploys and tag APK builds.
+
+## Security Hardening + Live Google Sync & Calendar (Complete — 2026-12-30)
+
+- **Worker taken offline** via `wrangler delete --force` (confirmed `HTTP 404`) at user's request while hardening and testing. D1, KV, and R2 data remain intact.
+- **Auth & privacy hardening:**
+  - Replaced legacy 6-digit PIN auth with **Username + strong random Password** hashed via WebCrypto **PBKDF2-SHA256** (`100,000` iterations, 16-byte random salt, constant-time compare).
+  - Generated fresh `AUTH_USERNAME`, `AUTH_PASSWORD`, and `AUTH_PASSWORD_HASH` silently in `.dev.vars` (`chmod 600`).
+  - Added KV brute-force rate limiting on `POST /api/auth/login` (5 failed attempts / 15 min per IP → `429` + `Retry-After: 900`).
+  - Shortened session cookie TTL from 30 days to **7 days** (`HttpOnly; SameSite=Lax; Secure`).
+  - Removed hardcoded personal email from public `/privacy` HTML and ensured `/api/me` returns `email: null`.
+- **Google auto-map, Tasks/Sheets import & live Calendar:**
+  - Added `worker/google/sync.ts` (`autoDiscoverAndMapConnection`, `syncGoogleTasks`, `importTasksFromSheet`, `fetchLiveCalendarEvents` with 2-min KV cache).
+  - Extended `worker/google/apis.ts` (`listGoogleTasks`, `listRecentSpreadsheets` via non-restricted `drive.file`, `readSheetRows`, `deleteCalendarEvent`).
+  - Auto-maps primary Calendar + Task List and imports tasks non-fatally inside `completeGoogleOAuth`.
+  - Added `POST /api/connections/sync`, `POST /api/mappings/:id/import`, and `worker/routes/calendar.ts` (`GET/POST/DELETE /api/calendar/events`).
+  - Wired live Google Calendar events into `GET /api/today` and `POST /api/chat`.
+  - Upgraded `TodayScreen`, `WeekScreen`, `TasksScreen`, and `SettingsScreen` with live calendar display, add/delete calendar blocks, **Sync Google**, **Recent Google Sheets** discovery, and **Import tasks** buttons.
+- **Verification:**
+  - `npm run typecheck`: PASS
+  - `npm run test`: **42 passed (42)** across 10 test files (including PBKDF2, 429 rate limit, email-free `/privacy`, 7d cookie, calendar/sync endpoints, no restricted Gmail/Drive scopes)
+  - `npx -y unslop-mcp audit src --fail-under 90`: **`100/100 (A+)`**, 0 violations across all 7 pillars
+  - `npm run build`: PASS (`index.js` `89.06 kB` gz)
+  - Local `wrangler dev --port 8787`: `test:live` **9 passed, 1 skipped (`--with-ai`), 0 failed**; `test:browser` (real headless Chrome) **all 7 tabs + Username/Password login + Settings OAuth redirect URI + zero exceptions/5xx PASS**.
+- **Public deployment status:** Intentionally **offline** until user reviews and approves redeploy.

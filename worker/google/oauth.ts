@@ -1,5 +1,6 @@
 import type { Env } from '../types';
-import { decryptJson, encryptJson, toBase64Url } from '../lib/crypto';
+import { encryptJson, decryptJson, toBase64Url } from '../lib/crypto';
+import { autoDiscoverAndMapConnection, syncGoogleTasks } from './sync';
 
 export const GOOGLE_OAUTH_SCOPES = [
   'openid',
@@ -192,6 +193,14 @@ export async function completeGoogleOAuth(
   )
     .bind(email, JSON.stringify(scopesList), encryptedBlob, now, conn.id)
     .run();
+
+  // Non-fatal auto-map + initial Google Tasks import right after connecting.
+  try {
+    await autoDiscoverAndMapConnection(env, conn.id);
+    await syncGoogleTasks(env, conn.id);
+  } catch {
+    // User can retry via Settings → Sync Google.
+  }
 
   return { connectionId: conn.id, email };
 }

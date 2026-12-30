@@ -3,21 +3,26 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const BASE_URL = (process.env.CADENCE_URL || 'https://cadence.sharifi-mohammadreza2002.workers.dev').replace(/\/+$/, '');
+const BASE_URL = (process.env.CADENCE_URL || 'http://127.0.0.1:8787').replace(/\/+$/, '');
 const CHROME_BIN = process.env.CHROME_BIN || '/usr/bin/google-chrome';
 
-function readPin() {
-  if (process.env.APP_PIN?.trim()) return process.env.APP_PIN.trim();
+function readCredentials() {
+  const vars = new Map();
   const devVarsPath = resolve(process.cwd(), '.dev.vars');
-  if (!existsSync(devVarsPath)) {
-    throw new Error('APP_PIN not set in env and .dev.vars not found.');
+  if (existsSync(devVarsPath)) {
+    for (const line of readFileSync(devVarsPath, 'utf8').split(/\r?\n/)) {
+      const idx = line.indexOf('=');
+      if (idx > 0 && !line.trimStart().startsWith('#')) {
+        vars.set(line.slice(0, idx).trim(), line.slice(idx + 1).trim());
+      }
+    }
   }
-  const line = readFileSync(devVarsPath, 'utf8')
-    .split(/\r?\n/)
-    .find((l) => l.startsWith('APP_PIN='));
-  const val = line ? line.slice('APP_PIN='.length).trim() : '';
-  if (!val) throw new Error('APP_PIN missing from .dev.vars.');
-  return val;
+  const username = (process.env.AUTH_USERNAME || vars.get('AUTH_USERNAME') || '').trim();
+  const password = process.env.AUTH_PASSWORD || vars.get('AUTH_PASSWORD') || '';
+  if (!username || !password) {
+    throw new Error('AUTH_USERNAME and AUTH_PASSWORD must be set in env or .dev.vars.');
+  }
+  return { username, password };
 }
 
 function assert(cond, msg) {
@@ -127,7 +132,7 @@ async function waitFor(cdp, expression, label, timeoutMs = 15000) {
 
 async function main() {
   console.log(`Cadence headless Chrome E2E -> ${BASE_URL}\n`);
-  const pin = readPin();
+  const { username, password } = readCredentials();
   assert(existsSync(CHROME_BIN), `Chrome binary not found at ${CHROME_BIN}`);
 
   const profileDir = mkdtempSync(join(tmpdir(), 'cadence-chrome-'));
@@ -164,11 +169,11 @@ async function main() {
     await cdp.send('Console.enable');
 
     cdp.on('Runtime.exceptionThrown', (params) => {
-      const desc =
+      exceptions.push(
         params.exceptionDetails?.exception?.description ||
-        params.exceptionDetails?.text ||
-        'Unknown runtime exception';
-      exceptions.push(desc);
+          params.exceptionDetails?.text ||
+          'Unknown runtime exception',
+      );
     });
     cdp.on('Network.responseReceived', (params) => {
       if (params.response?.status >= 500) {
@@ -176,31 +181,34 @@ async function main() {
       }
     });
 
-    // Step 1: Load app & verify PIN login screen
     await cdp.send('Page.navigate', { url: BASE_URL });
-    await waitFor(cdp, `document.querySelector('#pin-input')`, 'PIN login form');
-    console.log('[PASS] 1. Loaded app & verified PIN login screen');
+    await waitFor(
+      cdp,
+      `document.querySelector('#username-input') && document.querySelector('#password-input')`,
+      'Username + Password login form',
+    );
+    console.log('[PASS] 1. Loaded app & verified Username + Password login screen');
 
-    // Step 2: Fill PIN using React-compatible native setter & submit
     const filled = await cdp.eval(`
       (() => {
-        const input = document.querySelector('#pin-input');
-        if (!input) return false;
+        const u = document.querySelector('#username-input');
+        const p = document.querySelector('#password-input');
+        if (!u || !p) return false;
         const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-        setter.call(input, ${JSON.stringify(pin)});
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.dispatchEvent(new Event('change', { bubbles: true }));
+        setter.call(u, ${JSON.stringify(username)});
+        u.dispatchEvent(new Event('input', { bubbles: true }));
+        setter.call(p, ${JSON.stringify(password)});
+        p.dispatchEvent(new Event('input', { bubbles: true }));
         const btn = document.querySelector('form button[type="submit"]');
         if (!btn) return false;
         btn.click();
         return true;
       })()
     `);
-    assert(filled, 'Failed to fill or submit PIN login form');
+    assert(filled, 'Failed to fill or submit login form');
     await waitFor(cdp, `document.querySelector('nav')`, 'authenticated navigation bar');
-    console.log('[PASS] 2. Signed in via PIN form & authenticated shell mounted');
+    console.log('[PASS] 2. Signed in via Username + Password & authenticated shell mounted');
 
-    // Step 3: Navigate all 7 tabs in order
     const tabs = ['Today', 'Chat', 'Tasks', 'Week', 'Wrapped', 'Accuracy', 'Settings'];
     for (const label of tabs) {
       const clicked = await cdp.eval(`
@@ -229,7 +237,6 @@ async function main() {
       console.log(`[PASS] 3.${tabs.indexOf(label) + 1} Tab "${label}" rendered cleanly`);
     }
 
-    // Step 4: Verify Settings -> Connections displays exact OAuth callback URI
     const expectedUri = `${BASE_URL}/api/connections/oauth/callback`;
     await waitFor(
       cdp,
@@ -242,7 +249,6 @@ async function main() {
     );
     console.log(`[PASS] 4. Settings displays exact OAuth callback URI (${expectedUri})`);
 
-    // Step 5: Check zero uncaught exceptions and zero 5xx responses
     assert(exceptions.length === 0, `Uncaught JS exceptions:\n${exceptions.join('\n')}`);
     assert(serverErrors.length === 0, `HTTP 5xx responses:\n${serverErrors.join('\n')}`);
     console.log('[PASS] 5. Zero uncaught JS exceptions & zero HTTP 5xx responses');

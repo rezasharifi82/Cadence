@@ -33,12 +33,25 @@ interface TodayTask {
   active_started_at: string | null;
 }
 
+interface LiveCalendarEvent {
+  id: string;
+  summary: string;
+  start: string;
+  end: string;
+  calendarName: string;
+  calendarId: string;
+  connectionId: string;
+}
+
 interface TodayPayload {
   date: string;
   tz: string;
   brief: BriefRecord | null;
   hasEveningWrap: boolean;
   tasks: TodayTask[];
+  calendarEvents?: LiveCalendarEvent[];
+  upcomingEvents?: LiveCalendarEvent[];
+  googleConnected?: boolean;
 }
 
 export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'tasks' | 'chat' | 'wrapped') => void }) {
@@ -47,6 +60,7 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const reduced = usePrefersReducedMotion();
@@ -82,6 +96,25 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
       return;
     }
     setNotice(res.data.deduplicated ? 'Already generated for today.' : 'Morning brief updated.');
+    await loadToday();
+  }
+
+  async function handleSyncGoogle() {
+    setSyncing(true);
+    setError(null);
+    setNotice(null);
+    const res = await apiFetch<{ imported: number; skipped: number; errors: string[] }>(
+      '/api/connections/sync',
+      { method: 'POST' },
+    );
+    setSyncing(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setNotice(
+      `Synced Google Tasks (${res.data.imported} imported, ${res.data.skipped} unchanged).`,
+    );
     await loadToday();
   }
 
@@ -397,6 +430,47 @@ export default function TodayScreen({ onNavigate }: { onNavigate: (screen: 'task
           </div>
         </div>
       )}
+
+      {/* Live Calendar (next 24h) */}
+      <section aria-label="Live calendar" className="space-y-4 border-t border-[var(--color-border)] pt-8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xs uppercase tracking-widest text-[var(--color-ink-muted)]">
+            Today&apos;s Calendar · <span className="tabular-nums">{(data.calendarEvents ?? []).length}</span>
+          </h2>
+          <button
+            type="button"
+            disabled={syncing}
+            onClick={() => void handleSyncGoogle()}
+            className="min-h-[36px] cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90"
+          >
+            {syncing ? 'Syncing…' : 'Sync Google'}
+          </button>
+        </div>
+
+        {(data.calendarEvents ?? []).length === 0 ? (
+          <p className="text-sm text-[var(--color-ink-muted)]">
+            {data.googleConnected
+              ? 'No calendar events in the next 24 hours.'
+              : 'Connect a Google account in Settings to display your live calendar.'}
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {(data.calendarEvents ?? []).map((ev) => (
+              <li
+                key={ev.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-4 py-3 text-sm"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-[var(--color-ink)]">{ev.summary}</p>
+                  <p className="tabular-nums text-xs text-[var(--color-ink-muted)]">
+                    {ev.start.includes('T') ? ev.start.slice(11, 16) : 'All day'} · {ev.calendarName}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* Compact task list below the film */}
       <section aria-label="Open tasks" className="space-y-4 border-t border-[var(--color-border)] pt-8">

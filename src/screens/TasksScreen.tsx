@@ -407,17 +407,42 @@ export function TasksScreen() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1
-          className="text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
-          style={{ fontFamily: 'var(--font-display)' }}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1
+            className="text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Tasks
+          </h1>
+          <p className="mt-2 max-w-[60ch] text-sm text-[var(--color-ink-muted)]">
+            Quick-add calibrates estimates automatically. Finishing tasks with a timer or actual
+            minutes updates the estimator.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            void apiFetch<{ imported: number; skipped: number; errors: string[] }>(
+              '/api/connections/sync',
+              { method: 'POST' },
+            ).then((res) => {
+              if (!res.ok) {
+                setError(res.error);
+                return;
+              }
+              setNotice(
+                `Google Tasks synced: ${res.data.imported} imported, ${res.data.skipped} unchanged` +
+                  (res.data.errors.length > 0 ? ` (${res.data.errors.join('; ')})` : '.'),
+              );
+              void loadTasks();
+            });
+          }}
+          className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-accent)] px-4 text-xs text-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
         >
-          Tasks
-        </h1>
-        <p className="mt-2 max-w-[60ch] text-sm text-[var(--color-ink-muted)]">
-          Quick-add calibrates estimates automatically. Finishing tasks with a timer or actual
-          minutes updates the estimator.
-        </p>
+          Sync Google Tasks
+        </button>
       </div>
 
       <form onSubmit={handleQuickParse} className="flex flex-col gap-2 sm:flex-row">

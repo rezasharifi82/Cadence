@@ -5,8 +5,9 @@ import { generatePkcePair, GOOGLE_OAUTH_SCOPES, GoogleReauthError } from '../wor
 import type { Env } from '../worker/types';
 
 describe('Google OAuth & Sheets helpers', () => {
-  it('never requests restricted Gmail OAuth scopes', () => {
+  it('never requests restricted Gmail or Drive metadata OAuth scopes', () => {
     expect(GOOGLE_OAUTH_SCOPES.some((s) => s.includes('gmail'))).toBe(false);
+    expect(GOOGLE_OAUTH_SCOPES.some((s) => s.includes('drive.metadata'))).toBe(false);
   });
 
   it('generates valid base64url PKCE pairs', async () => {

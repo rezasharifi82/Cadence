@@ -12,6 +12,7 @@ import { gmailRoutes } from './routes/gmail';
 import { fileRoutes } from './routes/files';
 import { briefRoutes } from './routes/briefs';
 import { pushRoutes } from './routes/push';
+import { calendarRoutes } from './routes/calendar';
 import { runScheduledCron } from './cron/scheduler';
 import { buildAssetLinks, DEFAULT_ANDROID_PACKAGE_ID } from './lib/assetlinks';
 import { err, ok } from './lib/response';
@@ -40,6 +41,7 @@ app.route('/', gmailRoutes);
 app.route('/', fileRoutes);
 app.route('/', briefRoutes);
 app.route('/', pushRoutes);
+app.route('/', calendarRoutes);
 
 app.all('/api/*', (c) => err(c, 'Not found', 404));
 
@@ -91,7 +93,7 @@ app.get('/privacy', (c) => {
     <h2>Revoking Access &amp; Deletion</h2>
     <p>You can remove a connected account at any time inside Cadence under <strong>Settings → Connections</strong>, or revoke access directly at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
     <h2>Contact</h2>
-    <p>Questions or requests: <a href="mailto:sharifi.spam2002@gmail.com">sharifi.spam2002@gmail.com</a></p>
+    <p>Contact: instance owner (private single-user deployment).</p>
   </main>
 </body>
 </html>`;

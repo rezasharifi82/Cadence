@@ -95,8 +95,9 @@ type AuthState =
 
 export function App() {
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
-  const [pin, setPin] = useState('');
-  const [pinError, setPinError] = useState<string | null>(null);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [activeScreen, setActiveScreen] = useState<ScreenId>(() => getInitialScreen());
   const [reauthConnections, setReauthConnections] = useState<ConnectionSummary[]>([]);
@@ -135,23 +136,23 @@ export function App() {
 
   async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const trimmed = pin.trim();
-    if (trimmed.length === 0) {
-      setPinError('Enter your PIN to continue.');
+    const trimmedUser = username.trim();
+    if (!trimmedUser || password.length === 0) {
+      setAuthError('Enter your username and password to continue.');
       return;
     }
     setSubmitting(true);
-    setPinError(null);
+    setAuthError(null);
     const res = await apiFetch<{ authenticated: boolean }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ pin: trimmed }),
+      body: JSON.stringify({ username: trimmedUser, password }),
     });
     setSubmitting(false);
     if (!res.ok) {
-      setPinError(res.error);
+      setAuthError(res.error);
       return;
     }
-    setPin('');
+    setPassword('');
     await checkSession();
   }
 
@@ -204,37 +205,59 @@ export function App() {
             className="mt-2 text-3xl leading-tight text-[var(--color-ink)] tracking-tight"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Enter your PIN
+            Sign in
           </h1>
           <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
-            Single-user workspace. Session stays signed on this device for 30 days.
+            Private single-user workspace. Sessions expire after 7 days.
           </p>
           <form onSubmit={handleLogin} className="mt-6 space-y-4" noValidate>
             <div>
               <label
-                htmlFor="pin-input"
+                htmlFor="username-input"
                 className="block text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)]"
               >
-                PIN
+                Username
               </label>
-              <input aria-label="pin input"
-                id="pin-input"
-                name="pin"
-                type="password"
-                inputMode="numeric"
-                autoComplete="current-password"
-                value={pin}
+              <input
+                aria-label="Username"
+                id="username-input"
+                name="username"
+                type="text"
+                autoComplete="username"
+                value={username}
                 onChange={(e) => {
-                  setPin(e.target.value);
-                  if (pinError) setPinError(null);
+                  setUsername(e.target.value);
+                  if (authError) setAuthError(null);
                 }}
-                aria-invalid={pinError ? 'true' : 'false'}
-                aria-describedby={pinError ? 'pin-error' : undefined}
-                className="tap-target tabular-nums mt-2 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-base text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] focus:border-[var(--color-accent)] motion-reduce:transition-none"
+                aria-invalid={authError ? 'true' : 'false'}
+                className="tap-target mt-2 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-base text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] focus:border-[var(--color-accent)] motion-reduce:transition-none"
               />
-              {pinError && (
-                <p id="pin-error" role="alert" className="mt-2 text-sm text-[var(--color-danger)]">
-                  {pinError}
+            </div>
+            <div>
+              <label
+                htmlFor="password-input"
+                className="block text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)]"
+              >
+                Password
+              </label>
+              <input
+                aria-label="Password"
+                id="password-input"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (authError) setAuthError(null);
+                }}
+                aria-invalid={authError ? 'true' : 'false'}
+                aria-describedby={authError ? 'auth-error' : undefined}
+                className="tap-target mt-2 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3 text-base text-[var(--color-ink)] transition-colors duration-[var(--dur-micro)] focus:border-[var(--color-accent)] motion-reduce:transition-none"
+              />
+              {authError && (
+                <p id="auth-error" role="alert" className="mt-2 text-sm text-[var(--color-danger)]">
+                  {authError}
                 </p>
               )}
             </div>
@@ -243,7 +266,7 @@ export function App() {
               disabled={submitting}
               className="tap-target w-full cursor-pointer rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-ink)] transition-opacity duration-[var(--dur-micro)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80"
             >
-              {submitting ? 'Unlocking…' : 'Unlock'}
+              {submitting ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
         </section>
