@@ -6,6 +6,9 @@ on:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -32,6 +35,7 @@ jobs:
         run: |
           if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             echo "ANDROID_KEYSTORE_BASE64 secret not set."
+            echo "Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, and ANDROID_KEY_PASSWORD in GitHub Actions secrets."
             exit 1
           fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > twa/android.keystore
@@ -62,3 +66,10 @@ jobs:
           name: cadence-android-apk
           path: twa/app-release-signed.apk
           if-no-files-found: error
+
+      - name: Publish APK to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: twa/app-release-signed.apk
+          generate_release_notes: true

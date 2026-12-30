@@ -1,0 +1,233 @@
+name: Publish Docs to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build static documentation portal
+        run: |
+          mkdir -p _site/docs _site/scripts
+          cp README.md TODO.md PROGRESS.md _site/
+          cp docs/*.md _site/docs/
+          cp scripts/smoke.md _site/scripts/
+          touch _site/.nojekyll
+
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>Cadence — Documentation</title>
+            <style>
+              :root {
+                --bg: #0b0b0d;
+                --surface: #131316;
+                --border: rgba(255, 255, 255, 0.08);
+                --text: #ece7da;
+                --muted: #9e9a90;
+                --amber: #e8b14e;
+              }
+              * { box-sizing: border-box; }
+              body {
+                margin: 0;
+                font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+                background: var(--bg);
+                color: var(--text);
+                line-height: 1.6;
+              }
+              main {
+                max-width: 760px;
+                margin: 0 auto;
+                padding: 48px 24px 72px;
+              }
+              .eyebrow {
+                font-size: 12px;
+                letter-spacing: 0.14em;
+                text-transform: uppercase;
+                color: var(--amber);
+                margin-bottom: 12px;
+              }
+              h1 {
+                font-family: Georgia, serif;
+                font-size: 40px;
+                line-height: 1.1;
+                margin: 0 0 16px;
+                letter-spacing: -0.02em;
+              }
+              p.lead {
+                color: var(--muted);
+                font-size: 16px;
+                margin: 0 0 32px;
+                max-width: 62ch;
+              }
+              .actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 12px;
+                margin-bottom: 40px;
+              }
+              a.btn {
+                display: inline-block;
+                padding: 12px 18px;
+                border-radius: 10px;
+                text-decoration: none;
+                font-weight: 600;
+                font-size: 14px;
+                border: 1px solid var(--border);
+              }
+              a.btn-primary {
+                background: var(--amber);
+                color: #0b0b0d;
+                border-color: var(--amber);
+              }
+              a.btn-secondary {
+                background: var(--surface);
+                color: var(--text);
+              }
+              h2 {
+                font-size: 14px;
+                letter-spacing: 0.1em;
+                text-transform: uppercase;
+                color: var(--muted);
+                margin: 32px 0 12px;
+              }
+              ul.grid {
+                list-style: none;
+                padding: 0;
+                margin: 0;
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+                gap: 12px;
+              }
+              ul.grid a {
+                display: block;
+                padding: 16px;
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                color: var(--text);
+                text-decoration: none;
+                transition: border-color 160ms ease;
+              }
+              ul.grid a:hover { border-color: var(--amber); }
+              ul.grid strong { display: block; font-size: 15px; margin-bottom: 4px; }
+              ul.grid span { display: block; font-size: 13px; color: var(--muted); }
+              footer {
+                margin-top: 48px;
+                padding-top: 20px;
+                border-top: 1px solid var(--border);
+                font-size: 13px;
+                color: var(--muted);
+              }
+            </style>
+          </head>
+          <body>
+            <main>
+              <div class="eyebrow">Cadence · $0 Personal AI Life-Planner</div>
+              <h1>The day is a film.</h1>
+              <p class="lead">
+                Single-user PWA and Android TWA (<code>com.maresha.cadence</code>) powered by
+                Cloudflare Workers, D1, KV, R2, Gemini free tier, Google APIs, and IMAP Gmail.
+              </p>
+              <div class="actions">
+                <a class="btn btn-primary" href="https://cadence.sharifi-mohammadreza2002.workers.dev">Open Live App</a>
+                <a class="btn btn-secondary" href="https://github.com/rezasharifi82/Cadence">GitHub Repository</a>
+              </div>
+              <h2>Core Guides</h2>
+              <ul class="grid">
+                <li>
+                  <a href="docs/IMPLEMENTATION.md">
+                    <strong>Implementation Guide</strong>
+                    <span>Architecture, P0–P10 build notes, API routes, D1 schema, EWMA math.</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="docs/USER-GUIDE.md">
+                    <strong>User Guide</strong>
+                    <span>Laptop, Settings/Admin panel, Chrome PWA, and Android APK setup.</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="docs/secrets.md">
+                    <strong>Secrets Inventory</strong>
+                    <span>Every secret, storage location, backup checklist, and rotation steps.</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="docs/runbook.md">
+                    <strong>Operations Runbook</strong>
+                    <span>OAuth reconnect, Gmail App Password, keystore, budget exhaustion.</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="docs/design-notes.md">
+                    <strong>Design Notes</strong>
+                    <span>Cinematic-scroll, AntiSlopUI gates, unslop 100/100 tokens.</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="scripts/smoke.md">
+                    <strong>Smoke Checklist</strong>
+                    <span>End-to-end verification across desktop PWA and Android APK.</span>
+                  </a>
+                </li>
+              </ul>
+              <h2>Project Log</h2>
+              <ul class="grid">
+                <li>
+                  <a href="README.md">
+                    <strong>README</strong>
+                    <span>Overview, badges, stack summary, and quick start.</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="TODO.md">
+                    <strong>TODO (Journey Path)</strong>
+                    <span>P0–P10 completion tracker and global DoD.</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="PROGRESS.md">
+                    <strong>PROGRESS Log</strong>
+                    <span>Chronological build log with verification evidence.</span>
+                  </a>
+                </li>
+              </ul>
+              <footer>
+                Live Worker: <code>https://cadence.sharifi-mohammadreza2002.workers.dev</code> · Android TWA: <code>com.maresha.cadence</code>
+              </footer>
+            </main>
+          </body>
+          </html>
+          HTML
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
