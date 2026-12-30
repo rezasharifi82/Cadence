@@ -750,6 +750,38 @@ export function SettingsScreen() {
           </button>
         </form>
 
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3">
+          <p className="text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">
+            Authorized redirect URI (Google Cloud Console)
+          </p>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <code className="flex-1 break-all rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2.5 py-2 text-xs text-[var(--color-ink)]">
+              {`${typeof window !== 'undefined' ? window.location.origin : ''}/api/connections/oauth/callback`}
+            </code>
+            <button
+              type="button"
+              aria-label="Copy Google OAuth redirect URI"
+              onClick={() => {
+                const uri = `${window.location.origin}/api/connections/oauth/callback`;
+                if (navigator.clipboard?.writeText) {
+                  void navigator.clipboard.writeText(uri).then(
+                    () => setStatus('Copied OAuth redirect URI.'),
+                    () => setError('Copy failed — select and copy the URI manually.'),
+                  );
+                } else {
+                  setStatus('Select and copy the URI manually.');
+                }
+              }}
+              className="tap-target cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-xs text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] active:opacity-80 hover:opacity-90 disabled:opacity-50"
+            >
+              Copy URI
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
+            Add this exact URI to Google Cloud Console → Credentials → OAuth 2.0 Client → Authorized redirect URIs.
+          </p>
+        </div>
+
         <form onSubmit={handleAddGmail} className="space-y-2 border-t border-[var(--color-border)] pt-4">
           <p className="text-xs text-[var(--color-ink-muted)]">
             Add Gmail (IMAP + App Password — never uses Gmail OAuth)

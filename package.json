@@ -9,6 +9,8 @@
     "worker:dev": "wrangler dev --port 8787",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
     "test": "vitest run",
+    "test:live": "node scripts/test-e2e.mjs",
+    "test:browser": "node scripts/test-browser.mjs",
     "db:migrate:local": "wrangler d1 migrations apply cadence-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply cadence-db --remote"
   },
