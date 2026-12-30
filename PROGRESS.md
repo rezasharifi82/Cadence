@@ -286,3 +286,29 @@ Tracks completed phases, open items, blockers, and decisions made.
 
 ### Waiting on user
 - Run `./scripts/setup-apk-tools.sh` locally, back up `twa/android.keystore` + password to password manager, and reply **"done"** so the agent can read `twa/apk-build-info.txt`, set `ASSETLINKS_SHA256` on Cloudflare, and verify `/.well-known/assetlinks.json` live.
+
+### P9 Completed (2026-12-30)
+- Installed `@bubblewrap/cli`, Temurin OpenJDK `17.0.21.1`, and Android SDK (`platforms;android-36`, `build-tools;36.0.0`, `platforms;android-34`, `build-tools;34.0.0`) strictly in user space (`~/.bubblewrap/`, zero `sudo`).
+- Generated `twa/android.keystore` (RSA 2048, alias `android`, passwords saved silently in `.dev.vars` `chmod 600`) and `twa/twa-manifest.json` (`com.maresha.cadence`, `https://cadence.sharifi-mohammadreza2002.workers.dev`).
+- Generated the Android TWA Gradle project via `bubblewrap update --skipVersionUpgrade`, built release APK via `./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx2g"` (`BUILD SUCCESSFUL in 2m 42s`), zipaligned, signed, and verified via `apksigner` → `twa/app-release-signed.apk` (`899 KB`).
+- Public SHA-256 fingerprint: `8A:55:67:7F:80:DC:22:63:5D:88:53:2C:1F:B0:88:73:E0:27:9D:BB:10:1C:37:A4:31:D4:F3:D8:13:CB:6D:09`.
+- Uploaded `ASSETLINKS_SHA256` secret and deployed Worker so `/.well-known/assetlinks.json` serves `com.maresha.cadence` live.
+- Updated `.github/workflows/apk.yml` to build/zipalign/sign with API 36 + `-Xmx2g` on `v*` tag pushes.
+- **Note:** `twa/android.keystore`, `twa/*.apk`, `twa/app/build/`, `twa/.gradle/`, and `twa/local.properties` stay local/gitignored (back up `twa/android.keystore` + `.dev.vars` to your password manager).
+
+## P10 — CI + hardening + handover (Complete — 2026-12-30)
+
+### What was built
+- **CI/CD (`.github/workflows/deploy.yml`, `.github/workflows/apk.yml`):**
+  - `deploy.yml`: runs `npm ci`, `npm run typecheck`, `npm run test`, `npx -y unslop-mcp audit src --fail-under 90`, `npm run build`, and deploys via `cloudflare/wrangler-action@v3` whenever `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` GitHub Actions secrets are set.
+  - `apk.yml`: tag-triggered (`v*`) Android TWA build, zipalign, sign, and artifact upload using `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, and `ANDROID_KEY_PASSWORD`.
+- **Handover documentation:**
+  - `docs/secrets.md` — full inventory of local, Cloudflare Worker, GitHub Actions, and D1-encrypted secrets with rotation steps.
+  - `docs/runbook.md` — reconnect Google OAuth, rotate Gmail App Password, back up/restore keystore, bump Gemini models/budget, free-tier exhaustion playbook, force brief/wrap CLI usage, and 7-day burn-in checklist.
+  - `scripts/smoke.md` — full end-to-end manual smoke checklist for desktop PWA + Android APK.
+
+### Remaining user actions (non-blocking)
+- Back up `.dev.vars` and `twa/android.keystore` to your password manager.
+- Add `https://cadence.sharifi-mohammadreza2002.workers.dev/api/connections/oauth/callback` to Google Cloud Console OAuth Client Authorized redirect URIs.
+- Transfer & sideload `twa/app-release-signed.apk` onto your Android phone and run `scripts/smoke.md`.
+- Add GitHub Actions secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and optionally `ANDROID_KEYSTORE_*`) to enable automated CI deploys and tag APK builds.

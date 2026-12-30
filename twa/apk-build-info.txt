@@ -1,0 +1,9 @@
+PACKAGE_ID=com.maresha.cadence
+HOST=cadence.sharifi-mohammadreza2002.workers.dev
+MANIFEST_URL=https://cadence.sharifi-mohammadreza2002.workers.dev/manifest.webmanifest
+JAVA_VERSION=Temurin OpenJDK 17.0.21.1+2
+COMPILE_SDK=36
+APK_PATH=/home/mreza/Desktop/Sources/TodoApp/cadence/twa/app-release-signed.apk
+APK_SIZE=900K
+SHA256_FINGERPRINT=8A:55:67:7F:80:DC:22:63:5D:88:53:2C:1F:B0:88:73:E0:27:9D:BB:10:1C:37:A4:31:D4:F3:D8:13:CB:6D:09
+GENERATED_AT=2026-12-30T00:18:07Z

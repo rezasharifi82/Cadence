@@ -1,0 +1,48 @@
+{
+  "packageId": "com.maresha.cadence",
+  "host": "cadence.sharifi-mohammadreza2002.workers.dev",
+  "name": "Cadence",
+  "launcherName": "Cadence",
+  "display": "standalone",
+  "themeColor": "#0B0B0D",
+  "themeColorDark": "#0B0B0D",
+  "navigationColor": "#0B0B0D",
+  "navigationColorDark": "#0B0B0D",
+  "navigationDividerColor": "#0B0B0D",
+  "navigationDividerColorDark": "#0B0B0D",
+  "backgroundColor": "#0B0B0D",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://cadence.sharifi-mohammadreza2002.workers.dev/icons/icon-512.png",
+  "maskableIconUrl": "https://cadence.sharifi-mohammadreza2002.workers.dev/icons/icon-512-maskable.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://cadence.sharifi-mohammadreza2002.workers.dev/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://cadence.sharifi-mohammadreza2002.workers.dev/",
+  "minSdkVersion": 21,
+  "orientation": "default",
+  "fingerprints": [
+    {
+      "name": "android",
+      "value": "8A:55:67:7F:80:DC:22:63:5D:88:53:2C:1F:B0:88:73:E0:27:9D:BB:10:1C:37:A4:31:D4:F3:D8:13:CB:6D:09"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.0.0"
+}

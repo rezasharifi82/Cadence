@@ -11,6 +11,7 @@ dist/
 twa/app/build/
 twa/.gradle/
 twa/build/
+twa/local.properties
 twa/android.keystore
 twa/*.keystore
 twa/*.jks

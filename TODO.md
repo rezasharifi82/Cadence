@@ -40,11 +40,11 @@ Rules: tick only when the phase's DoD is fully true. After each phase: commit (m
   VAPID push (empty payload → SW fetch + rich notification), optional ntfy, service worker (precache, offline task queue, brief caching), Lighthouse pass (11.5 budgets), full anti-slop audit pass (unslop >=90), all screens complete with states.
   *DoD:* deployed URL; phone installs PWA; notification arrives at brief time and deep-links to Today.
 
-- [ ] **P9 — APK** *(Gate 6: keystore)*
+- [x] **P9 — APK** *(Gate 6: keystore)*
   Bubblewrap per Section 12; assetlinks live; APK sideloaded; push + back-button verified in the TWA; GitHub Action builds APK on tags.
   *DoD:* APK on my phone behaves identically to the PWA and passes the smoke script (Section 13).
 
-- [ ] **P10 — CI + hardening + handover** *(Gate 7: GitHub)*
+- [x] **P10 — CI + hardening + handover** *(Gate 7: GitHub)*
   GitHub Actions: deploy on main, unslop gate, tests; secrets documentation (`docs/secrets.md`: every secret, where it lives, how to rotate); runbook (`docs/runbook.md`: reconnect a Google account, rotate Gmail app password, restore keystore, bump models, free-tier exhaustion playbook). Final full smoke + 7-day burn-in note (watch token refresh + cron budget).
   *DoD:* push to main auto-deploys; all docs exist; smoke script passes end-to-end.
 
