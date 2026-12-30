@@ -121,6 +121,20 @@ describe('Worker API integration tests', () => {
     expect(body[0]?.target.sha256_cert_fingerprints).toContain(TEST_SHA256);
   });
 
+  it('serves public /privacy HTML page for OAuth production branding', async () => {
+    const { env } = createMockEnv();
+    const res = await worker.fetch(
+      new Request('https://cadence.sharifi-mohammadreza2002.workers.dev/privacy'),
+      env,
+      dummyCtx,
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type') ?? '').toContain('text/html');
+    const html = await res.text();
+    expect(html).toContain('Cadence');
+    expect(html).toContain('Privacy Policy');
+  });
+
   it('enforces auth gate, login cookie, OAuth start params, push key, and logout', async () => {
     const { env, kvStore } = createMockEnv();
     const prodOrigin = 'https://cadence.sharifi-mohammadreza2002.workers.dev';

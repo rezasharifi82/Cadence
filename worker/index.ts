@@ -54,6 +54,53 @@ app.get('/.well-known/assetlinks.json', (c) => {
   });
 });
 
+app.get('/privacy', (c) => {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cadence — Privacy Policy</title>
+  <style>
+    body { margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; background: #0b0b0d; color: #ece7da; line-height: 1.6; }
+    main { max-width: 680px; margin: 0 auto; padding: 48px 24px 64px; }
+    h1 { font-family: Georgia, serif; font-size: 32px; margin: 0 0 8px; }
+    h2 { font-size: 16px; margin: 28px 0 8px; color: #e8b14e; }
+    p, li { color: #c7c1b3; font-size: 15px; }
+    a { color: #e8b14e; }
+    .meta { color: #9e9a90; font-size: 13px; margin-bottom: 24px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Cadence — Privacy Policy</h1>
+    <p class="meta">Effective date: December 30, 2026 · <a href="https://cadence.sharifi-mohammadreza2002.workers.dev">cadence.sharifi-mohammadreza2002.workers.dev</a></p>
+    <p>Cadence is a single-user personal productivity assistant designed for its owner to plan tasks, track study time, and generate daily briefs.</p>
+    <h2>Google Data Accessed</h2>
+    <p>With explicit user consent via Google OAuth 2.0, Cadence requests only these scopes:</p>
+    <ul>
+      <li>Basic account identity (<code>openid</code>, <code>email</code>, <code>profile</code>) to label connected accounts.</li>
+      <li>Google Tasks (<code>tasks</code>), Google Calendar events (<code>calendar.events</code>), Google Sheets (<code>spreadsheets</code>), Google Docs (<code>documents.readonly</code>), and Google Drive per-file access (<code>drive.file</code>) solely to read schedules and write tasks, study blocks, and mapped rows requested by the owner.</li>
+    </ul>
+    <p>Cadence does <strong>not</strong> request any Gmail OAuth scopes.</p>
+    <h2>Storage &amp; Security</h2>
+    <ul>
+      <li>OAuth access and refresh tokens are encrypted at rest with AES-GCM-256 in the owner&apos;s private Cloudflare D1 database.</li>
+      <li>No personal data or Google user data is sold, rented, or shared with third-party advertisers or data brokers.</li>
+    </ul>
+    <h2>Revoking Access &amp; Deletion</h2>
+    <p>You can remove a connected account at any time inside Cadence under <strong>Settings → Connections</strong>, or revoke access directly at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+    <h2>Contact</h2>
+    <p>Questions or requests: <a href="mailto:sharifi.spam2002@gmail.com">sharifi.spam2002@gmail.com</a></p>
+  </main>
+</body>
+</html>`;
+  return c.html(html, 200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'public, max-age=3600',
+  });
+});
+
 app.get('*', (c) => {
   return c.env.ASSETS.fetch(c.req.raw);
 });
